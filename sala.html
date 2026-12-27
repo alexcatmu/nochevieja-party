@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sala multijugador · Nochevieja Party</title>
+  <link rel="stylesheet" href="css/estilos.css">
+  <style>
+    /* Estilos mínimos propios de la sala (el resto viene de css/estilos.css). */
+    .codigo-sala {
+      margin: 6px 0 2px;
+      font-size: clamp(2rem, 10vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: var(--dorado-claro);
+      text-align: center;
+    }
+    .enlace-fila {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      margin-top: 10px;
+    }
+    .enlace-fila .input-nombre {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 0.9rem;
+    }
+    .enlace-fila .btn { flex: 0 0 auto; }
+    .aviso-sin-conexion {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border: 2px solid var(--rosa-claro);
+      border-radius: 16px;
+      background: rgba(255, 79, 154, 0.16);
+      font-weight: 800;
+      text-align: center;
+    }
+    .insignia-host {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      margin-left: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--dorado);
+      background: rgba(245, 196, 81, 0.18);
+      color: var(--dorado-claro);
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .jugador-item .nombre-jugador { overflow-wrap: anywhere; }
+    .recuento-item.ganador {
+      border-color: var(--dorado);
+      background: rgba(245, 196, 81, 0.2);
+      box-shadow: var(--sombra-dorada);
+    }
+    .mensaje-error {
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid var(--rosa-claro);
+      background: rgba(255, 79, 154, 0.16);
+      color: var(--texto);
+      font-weight: 800;
+      text-align: center;
+    }
+    .separador-sala {
+      margin: 4px 0;
+      color: var(--texto-secundario);
+      font-weight: 900;
+      text-align: center;
+    }
+    .zona-sala { margin-bottom: 16px; text-align: left; }
+    .zona-sala .seccion-titulo { margin-top: 4px; }
+  </style>
+</head>
+<body>
+<main class="app">
+  <header class="cabecera">
+    <h1 class="logo">🎆 Nochevieja Party</h1>
+    <p class="subtitulo">🌐 Sala multijugador · sin cuentas</p>
+  </header>
+
+  <!-- Pantalla: entrar a una sala -->
+  <section id="pantalla-entrar" class="pantalla activa" aria-label="Entrar a una sala">
+    <div class="form-nombres">
+      <label class="campo" for="nombre">Tu nombre
+        <input id="nombre" class="input-nombre" type="text" placeholder="Ej.: Alex" maxlength="24" autocomplete="nickname">
+      </label>
+
+      <button id="btn-crear" class="btn btn-primario btn-grande" type="button">Crear sala</button>
+
+      <p class="separador-sala">— o —</p>
+
+      <label class="campo" for="codigo-unirse">Código de la sala
+        <input id="codigo-unirse" class="input-nombre" type="text" placeholder="UVAS0482" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <button id="btn-unirme" class="btn btn-secundario btn-grande" type="button">Unirme a una sala</button>
+
+      <p id="mensaje-error" class="mensaje-error oculto" role="alert"></p>
+      <p class="texto-secundario">Al crear la sala recibirás un enlace con el código para compartirlo por WhatsApp. Cada persona entra con su nombre, sin registrarse.</p>
+    </div>
+  </section>
+
+  <!-- Pantalla: sala (lobby + juego) -->
+  <section id="pantalla-sala" class="pantalla" aria-label="Sala">
+    <div class="zona-juego zona-sala">
+      <p class="texto-secundario" style="text-align:center">Código de la sala</p>
+      <p id="codigo-sala" class="codigo-sala">UVAS0000</p>
+
+      <label class="campo" for="enlace-sala">Enlace para compartir
+        <span class="enlace-fila">
+          <input id="enlace-sala" class="input-nombre" type="text" readonly>
+          <button id="btn-copiar-enlace" class="btn btn-secundario" type="button">Copiar enlace</button>
+        </span>
+      </label>
+      <p id="estado-conexion" class="texto-secundario" style="margin-top:10px">Conectando…</p>
+
+      <div id="aviso-sin-conexion" class="aviso-sin-conexion oculto">
+        ⚠️ Sin conexión todavía; prueba dos pestañas en este navegador o comparte el enlace con otra persona.
+      </div>
+
+      <h2 class="seccion-titulo">👥 Jugadores en la sala</h2>
+      <ul id="lista-jugadores" class="lista-jugadores"></ul>
+
+      <div class="fila-botones">
+        <button id="btn-empezar" class="btn btn-primario btn-grande oculto" type="button">Empezar: Has sido tú 👉</button>
+      </div>
+      <p id="esperando-anfitrion" class="texto-secundario oculto">Esperando al anfitrión… El anfitrión 👑 es quien creó la sala; esa persona tiene que pulsar «Empezar» en SU pantalla. Si solo te ves a ti, aún no os habéis encontrado: revisad que el código sea idéntico y que ambos tengan internet.</p>
+      <div class="fila-botones">
+        <button id="btn-asumir" class="btn btn-secundario oculto" type="button">Asumir anfitrión</button>
+      </div>
+
+      <div class="fila-botones">
+        <button id="btn-salir" class="btn btn-secundario" type="button">Salir de la sala</button>
+      </div>
+    </div>
+
+    <!-- Juego: Has sido tú -->
+    <div id="zona-juego" class="zona-juego oculto">
+      <p class="texto-secundario">Ronda <span id="num-ronda">1</span> · Has sido tú 👉</p>
+      <h2 id="pregunta" class="texto-grande"></h2>
+      <p id="instruccion-voto" class="resultado">Toca un nombre, en secreto.</p>
+
+      <div id="lista-votacion"></div>
+      <p id="mi-voto" class="resultado oculto"></p>
+
+      <p id="votos-recibidos" class="texto-secundario oculto"></p>
+      <div class="fila-botones">
+        <button id="btn-revelar-ya" class="btn btn-secundario oculto" type="button">Revelar ya (con los votos que hay)</button>
+      </div>
+
+      <div id="panel-revela" class="oculto">
+        <p id="resultado-revela" class="resultado"></p>
+        <ul id="lista-recuento" class="lista-jugadores"></ul>
+        <div id="lista-votos-detalle" class="texto-secundario"></div>
+      </div>
+
+      <div class="fila-botones">
+        <button id="btn-siguiente" class="btn btn-primario btn-grande oculto" type="button">Siguiente pregunta</button>
+      </div>
+      <p id="esperando-siguiente" class="resultado oculto">Esperando a que el anfitrión ponga la siguiente pregunta…</p>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</main>
+<script type="module" src="js/sala.js"></script>
+</body>
+</html>

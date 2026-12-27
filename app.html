@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#160b2e">
+<title>🍇 Nochevieja Party — Minijuegos para beber con amigos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%87%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== INICIO: jugadores + nivel ===== -->
+  <section id="pantalla-inicio" class="pantalla activa">
+    <header class="cabecera">
+      <div class="logo-emoji">🍇🎆</div>
+      <h1 class="logo">Nochevieja Party</h1>
+      <p class="subtitulo">Minijuegos para beber con amigos<br>antes, durante y después de las uvas 🥂</p>
+    </header>
+
+    <div class="form-nombres">
+      <p class="seccion-titulo">👥 ¿Quién juega esta noche?</p>
+      <div class="fila-botones">
+        <input id="input-nombre" class="input-nombre" type="text" maxlength="20"
+               placeholder="Nombre del jugador…" autocomplete="off">
+        <button id="btn-anadir" class="btn btn-secundario" type="button">➕ Añadir</button>
+      </div>
+      <ul id="lista-jugadores" class="lista-jugadores"></ul>
+      <p class="texto-secundario">Mínimo 2 jugadores (máx. 8). Los turnos van rotando solos. Apúntate en el orden en que estáis sentados en círculo; «el siguiente» y «el anterior» se calculan por esa lista.</p>
+
+      <p class="seccion-titulo">🔥 Nivel de la noche</p>
+      <div class="fila-botones" id="selector-nivel">
+        <button type="button" class="btn btn-secundario" data-nivel="suave">Suave 🧃</button>
+        <button type="button" class="btn btn-secundario" data-nivel="fiesta">Fiesta 🥂</button>
+        <button type="button" class="btn btn-secundario" data-nivel="fuerte">Fuerte 🍻</button>
+      </div>
+      <p class="texto-secundario">Suave solo enseña cartas tranquilas. Tú eliges el ritmo.</p>
+    </div>
+
+    <button id="btn-empezar" class="btn btn-primario btn-grande" type="button">🎉 Empezar la fiesta</button>
+    <button id="btn-volver-inicio" class="btn btn-secundario" type="button" hidden style="display:none">⬅️ Volver</button>
+  </section>
+
+  <!-- ===== MENÚ DE JUEGOS ===== -->
+  <section id="pantalla-menu" class="pantalla">
+    <header class="cabecera">
+      <div class="logo">🥂</div>
+      <p class="subtitulo">Elige un minijuego · turno de:</p>
+      <div id="jugadores-bar-menu" class="jugadores-bar"></div>
+    </header>
+
+    <p class="seccion-titulo">🔥 Nivel de la noche</p>
+    <div class="fila-botones" id="selector-nivel-menu">
+      <button type="button" class="btn btn-secundario" data-nivel="suave">Suave 🧃</button>
+      <button type="button" class="btn btn-secundario" data-nivel="fiesta">Fiesta 🥂</button>
+      <button type="button" class="btn btn-secundario" data-nivel="fuerte">Fuerte 🍻</button>
+    </div>
+
+    <div id="menu-juegos" class="menu-juegos"></div>
+
+    <button id="btn-ir-campanadas" class="btn btn-peligro btn-grande" type="button">
+      🔔 Las 12 Campanadas
+    </button>
+    <button id="btn-editar-jugadores" class="btn btn-secundario" type="button">✏️ Cambiar jugadores</button>
+  </section>
+
+  <!-- ===== JUEGO ===== -->
+  <section id="pantalla-juego" class="pantalla">
+    <header class="cabecera">
+      <button id="btn-volver-menu" class="btn btn-secundario" type="button">⬅️ Juegos</button>
+      <h2 id="juego-titulo" class="titulo-juego"></h2>
+      <p id="juego-descripcion" class="descripcion-juego"></p>
+      <div id="jugadores-bar-juego" class="jugadores-bar"></div>
+    </header>
+    <div id="zona-juego" class="zona-juego"></div>
+  </section>
+
+  <!-- ===== CUENTA ATRÁS: LAS 12 CAMPANADAS ===== -->
+  <section id="pantalla-campanadas" class="pantalla">
+    <header class="cabecera">
+      <button id="btn-volver-campanadas" class="btn btn-secundario" type="button">⬅️ Juegos</button>
+      <div class="logo">🔔🍇</div>
+      <p class="subtitulo">Prepara las 12 uvas… ¡y el brindis!</p>
+    </header>
+    <div class="cuenta-atras">
+      <div id="numero-campanada" class="numero-campanada">—</div>
+      <p id="campana-frase" class="texto-grande">Pulsa iniciar cuando estéis todos con las uvas en la mano.</p>
+      <p id="campanada-contador" class="campanadas-contador">Campanada 0 / 12</p>
+    </div>
+    <div class="fila-botones">
+      <button id="btn-iniciar-campanadas" class="btn btn-primario btn-grande" type="button">🔔 ¡Iniciar!</button>
+      <button id="btn-reiniciar-campanadas" class="btn btn-secundario" type="button">↺ Reiniciar</button>
+    </div>
+    <p class="texto-secundario">Suena una campana cada segundo. A la duodécima… ¡a comer las uvas! 🎆</p>
+  </section>
+
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="js/contenido.js"></script>
+<script src="js/minijuegos.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
