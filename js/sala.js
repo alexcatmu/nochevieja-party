@@ -59,13 +59,15 @@ const els = {
 };
 
 function nuevoId() {
+  // sessionStorage: sobrevive a F5 (recarga de la misma pestaña) pero es ÚNICO
+  // por pestaña — así dos pestañas del mismo navegador son jugadores distintos.
   let guardado = '';
-  try { guardado = localStorage.getItem('nv-sala-mi-id'); } catch (e) {}
+  try { guardado = sessionStorage.getItem('nv-sala-mi-id'); } catch (e) {}
   if (guardado) return guardado;
   const nuevo = (window.crypto && typeof crypto.randomUUID === 'function')
     ? crypto.randomUUID()
     : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-  try { localStorage.setItem('nv-sala-mi-id', nuevo); } catch (e) {}
+  try { sessionStorage.setItem('nv-sala-mi-id', nuevo); } catch (e) {}
   return nuevo;
 }
 
@@ -134,8 +136,16 @@ let estadoTrystero = 'cargando';
 
 /* ---------------- Transporte común ---------------- */
 
+function nuevoIdMensaje() {
+  // idMsg ÚNICO por mensaje: si repitiera el ID de la pestaña, la
+  // deduplicación descartaría los latidos y la sala se quedaría ciega.
+  return (window.crypto && typeof crypto.randomUUID === 'function')
+    ? crypto.randomUUID()
+    : 'm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
 function sobreOut(accion, payload) {
-  return { accion, payload, fromId: miId, idMsg: nuevoId(), ts: Date.now() };
+  return { accion, payload, fromId: miId, idMsg: nuevoIdMensaje(), ts: Date.now() };
 }
 
 function enviar(accion, payload) {
@@ -471,17 +481,20 @@ function renderLobby() {
   els.avisoSinConexion.classList.toggle('oculto', !sinConexion);
 
   els.btnEmpezar.classList.toggle('oculto', !(soyHost && fase === 'lobby'));
-  
+
   // Buscar si hay algún host activo en la lista
   const hayHostActivo = [...jugadores.values()].some(j => j.host);
-  els.esperandoAnfitrion.classList.toggle('oculto', soyHost || fase !== 'lobby');
-  els.btnAsumirHost.classList.toggle('oculto', soyHost || hayHostActivo || fase !== 'lobby');
+  const esInvitadoLobby = !soyHost && fase === 'lobby';
+  els.esperandoAnfitrion.classList.toggle('oculto', !esInvitadoLobby);
+  if (els.btnAsumirHost) {
+    els.btnAsumirHost.classList.toggle('oculto', !(esInvitadoLobby && !hayHostActivo));
+  }
 
-  if (!soyHost && hayHostActivo) {
+  if (esInvitadoLobby && hayHostActivo) {
     const hostObj = [...jugadores.values()].find(j => j.host);
-    els.esperandoAnfitrion.textContent = 'Esperando a que ' + (hostObj ? hostObj.name || hostObj.nombre : 'el anfitrión') + ' empiece la partida…';
-  } else if (!soyHost) {
-    els.esperandoAnfitrion.textContent = 'No hay anfitrión activo. Puedes asumir el rol abajo.';
+    els.esperandoAnfitrion.textContent = '👑 Esperando a que ' + (hostObj ? hostObj.nombre : 'el anfitrión') + ' pulse «Empezar» en su pantalla…';
+  } else if (esInvitadoLobby) {
+    els.esperandoAnfitrion.textContent = 'No hay anfitrión en la sala todavía.';
   }
 }
 
@@ -565,7 +578,7 @@ function renderJuego() {
     els.miVoto.textContent = miVoto ? '✅ Has votado a ' + nombreDe(miVoto) + '. Esperando a los demás…' : '';
     renderVotacion();
     if (soyHost) {
-      const total = jugadores.size + 1;
+      const total = jugadores.size; // el mapa ya incluye al anfitrión
       const votados = votosHost.size;
       els.votosRecibidos.textContent = 'Votos recibidos: ' + votados + ' / ' + total;
       els.votosRecibidos.classList.remove('oculto');
@@ -629,11 +642,13 @@ async function entrar({ esHost, codigoDestino }) {
   esperadosHost.clear();
   jugadores.clear();
 
-  // Guardar en localStorage para soportar F5 / recargas sin perder identidad
+  // Persistencia POR PESTAÑA (sessionStorage): F5 recupera rol y sala sin
+  // contaminar otras pestañas. En localStorage solo el nombre (comodidad).
   try {
+    sessionStorage.setItem('nv-sala-nombre', miNombre);
+    sessionStorage.setItem('nv-sala-codigo', codigo);
+    sessionStorage.setItem('nv-sala-host', soyHost ? '1' : '0');
     localStorage.setItem('nv-sala-nombre', miNombre);
-    localStorage.setItem('nv-sala-codigo', codigo);
-    localStorage.setItem('nv-sala-host', soyHost ? '1' : '0');
   } catch (e) {}
 
   jugadores.set(miId, { id: miId, nombre: miNombre, host: soyHost, emoji: miEmoji, peerId: '', userId: '', lastSeen: Date.now() });
@@ -699,8 +714,9 @@ els.btnAsumirHost.addEventListener('click', () => {
 
 els.btnSalir.addEventListener('click', () => {
   try {
-    localStorage.removeItem('nv-sala-codigo');
-    localStorage.removeItem('nv-sala-host');
+    sessionStorage.removeItem('nv-sala-codigo');
+    sessionStorage.removeItem('nv-sala-host');
+    sessionStorage.removeItem('nv-sala-nombre');
   } catch (e) {}
   window.location.href = window.location.pathname;
 });
@@ -715,15 +731,16 @@ els.btnSalir.addEventListener('click', () => {
   }
 
   try {
-    const nombreGuardado = localStorage.getItem('nv-sala-nombre');
-    const codigoGuardado = localStorage.getItem('nv-sala-codigo');
-    const hostGuardado = localStorage.getItem('nv-sala-host') === '1';
+    const nombreSesion = sessionStorage.getItem('nv-sala-nombre');
+    const nombreGuardado = nombreSesion || localStorage.getItem('nv-sala-nombre');
+    const codigoGuardado = sessionStorage.getItem('nv-sala-codigo');
+    const hostGuardado = sessionStorage.getItem('nv-sala-host') === '1';
     if (nombreGuardado) els.nombre.value = nombreGuardado;
-    
-    // Si recargó con una sala activa previa, reconectar automáticamente
+
+    // Recarga (F5) de una pestaña con sala activa: reconectar con SU rol.
+    // Si la URL trae otra sala distinta, manda la URL (entrar como invitado).
     if (codigoGuardado && nombreGuardado && (codigoUrl === '' || codigoUrl === codigoGuardado)) {
       els.codigoUnirse.value = codigoGuardado;
-      // Auto-reconexión tras un instante para que el DOM esté listo
       setTimeout(() => {
         entrar({ esHost: hostGuardado, codigoDestino: codigoGuardado });
       }, 200);
