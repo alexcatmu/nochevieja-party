@@ -1,13 +1,25 @@
 /*
- * sala.js — Agente 6 (Sala multijugador) · Fase A con persistencia robusta (localStorage).
- * Transporte: Trystero (P2P) + BroadcastChannel (reserva mismo navegador / pestañas).
+ * sala.js — Agente 6 (Sala multijugador) · 4 juegos simultáneos sin backend.
+ *
+ * Transporte: Trystero (P2P internet) + BroadcastChannel (reserva mismo navegador).
+ * Persistencia POR PESTAÑA con sessionStorage: F5 recupera rol/sala/identidad
+ * sin contaminar otras pestañas (miId único por pestaña).
+ * idMsg ÚNICO por mensaje: si se repitiera, la deduplicación cegaría la sala.
+ *
+ * Protocolo: hola/presente {id,nombre,host,emoji} · empieza {juego,ronda,…}
+ *            resp {ronda,juego,valor,id,nombre} · revela {juego,ronda,…}
+ *
+ * Juegos: has-sido-tu · trivia (CONTENIDO.trivia) · yo-nunca (CONTENIDO.yoNunca)
+ *         impostor (palabra secreta derivada de una semilla en cada móvil).
  */
 
 const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const APP_ID = 'nochevieja-party-sala';
-const ACCIONES = ['hola', 'presente', 'empieza', 'voto', 'revela'];
+const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela'];
+const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦉', '🐙', '🐱', '🐶', '🦄', '🦁', '🐨'];
-const PREGUNTAS = [
+
+const PREGUNTAS_HAS = [
   '¿Quién es más probable que se quede dormido/a antes de las campanadas?',
   '¿Quién es más probable que llegue tarde a la cena?',
   '¿Quién es más probable que se coma las doce uvas antes de tiempo?',
@@ -19,7 +31,159 @@ const PREGUNTAS = [
   '¿Quién es más probable que se quede con el último trozo de roscón?',
   '¿Quién es más probable que cante a gritos su canción favorita?',
   '¿Quién es más probable que se duerma en el sofá?',
-  '¿Quién es más probable que sea el primero/a en brindar?'
+  '¿Quién es más probable que sea el primero/a en brindar?',
+  '¿Quién es más probable que sobreviva a una película de terror?',
+  '¿Quién es más probable que le toque la lotería y no se lo cuente a nadie?',
+  '¿Quién es más probable que salga en las noticias por algo absurdo?',
+  '¿Quién es más probable que se coma la última porción sin preguntar?',
+  '¿Quién es más probable que acabe siendo profesor/a?',
+  '¿Quién es más probable que monte su propio negocio?',
+  '¿Quién es más probable que se vaya a vivir a otro país?',
+  '¿Quién es más probable que se sepa de memoria una película entera?',
+  '¿Quién es más probable que se gaste el sueldo en viajes?',
+  '¿Quién es más probable que tenga el móvil sin batería a medianoche?',
+  '¿Quién es más probable que gane un concurso de trivia?',
+  '¿Quién es más probable que se quede hablando con desconocidos en una fiesta?',
+  '¿Quién es más probable que se coma el turrón antes de Nochevieja?',
+  '¿Quién es más probable que se convierta en el DJ oficial del grupo?',
+  '¿Quién es más probable que se anime al karaoke sin que nadie lo pida?',
+  '¿Quién es más probable que llore con un anuncio de Navidad?',
+  '¿Quién es más probable que se pase la noche contando chistes malos?',
+  '¿Quién es más probable que se eche la siesta después de comer?',
+  '¿Quién es más probable que empiece la dieta el lunes y la deje el martes?',
+  '¿Quién es más probable que se sepa todos los chismes del grupo?',
+  '¿Quién es más probable que sea el último en enterarse de los planes?',
+  '¿Quién es más probable que organice el próximo viaje del grupo?',
+  '¿Quién es más probable que pierda el billete del tren?',
+  '¿Quién es más probable que le hable a un desconocido en el ascensor?',
+  '¿Quién es más probable que se haga crítico/a de cine?',
+  '¿Quién es más probable que estrene serie nueva cada mes?',
+  '¿Quién es más probable que se gaste una fortuna en palomitas de cine?',
+  '¿Quién es más probable que escriba propósitos de Año Nuevo de verdad?',
+  '¿Quién es más probable que empiece a felicitar el año 10 minutos antes?',
+  '¿Quién es más probable que mande un audio de 5 minutos por WhatsApp?',
+  '¿Quién es más probable que tenga mil fotos sin copia de seguridad?',
+  '¿Quién es más probable que se quede dormido/a viendo las campanadas en la tele?',
+  '¿Quién es más probable que se estrene la ropa del regalo ese mismo día?',
+  '¿Quién es más probable que se apunte a todo y luego cancele?',
+  '¿Quién es más probable que ponga música de los 2000 y se lo sepa todo?',
+  '¿Quién es más probable que sobreviva una semana sin móvil?'
+];
+
+const PAREJAS_IMPOSTOR = [
+  ['Uvas', 'Aceitunas'],
+  ['Campanadas', 'Despertador'],
+  ['Roscón de Reyes', 'Tarta de cumpleaños'],
+  ['Champán', 'Zumo de uva'],
+  ['Propósito de Año Nuevo', 'Lista de la compra'],
+  ['Fuegos artificiales', 'Petardos'],
+  ['Cuenta atrás', 'Ascensor'],
+  ['Sobremesa', 'Cola del cine'],
+  ['Villancico', 'Canción del anuncio'],
+  ['Confeti', 'Serrín'],
+  ['Copa de cava', 'Vaso de agua'],
+  ['Brindis', 'Choque de cinco'],
+  ['Medianoche', 'Amanecer'],
+  ['Calendario nuevo', 'Agenda del instituto'],
+  ['Playa', 'Piscina'],
+  ['Nieve', 'Arena'],
+  ['Pizza', 'Empanada'],
+  ['Netflix', 'Cine'],
+  ['Gato', 'Conejo'],
+  ['Tren', 'Tranvía'],
+  ['Sombrero', 'Bufanda'],
+  ['Cumpleaños', 'Boda'],
+  ['Globo', 'Dron'],
+  ['Café', 'Té'],
+  ['Escalera', 'Ascensor'],
+  ['Reloj', 'Cronómetro'],
+  ['Flan', 'Natilla'],
+  ['Micrófono', 'Cepillo de dientes'],
+  ['Bicicleta', 'Patinete'],
+  ['Teatro', 'Concierto']
+];
+
+// Trivia de la sala: temas variados (ciencia, cine, música, deporte, mundo…).
+// Formato {pregunta, opciones[4], correcta (índice), explicacion}.
+const TRIVIA_SALA = [
+  { pregunta: '¿Cuántos jugadores de un equipo de baloncesto están en pista?', opciones: ['5', '6', '7', '4'], correcta: 0, explicacion: 'Cinco por equipo en pista.' },
+  { pregunta: '¿Cuál es el río más caudaloso del mundo?', opciones: ['Nilo', 'Amazonas', 'Yangtsé', 'Misisipi'], correcta: 1, explicacion: 'El Amazonas mueve más agua que ningún otro.' },
+  { pregunta: '¿Cuánto dura un partido de fútbol en tiempo reglamentario?', opciones: ['80 min', '90 min', '100 min', '120 min'], correcta: 1, explicacion: 'Dos partes de 45 minutos.' },
+  { pregunta: '¿Qué planeta es conocido como el planeta rojo?', opciones: ['Venus', 'Marte', 'Júpiter', 'Mercurio'], correcta: 1, explicacion: 'Por el óxido de hierro de su superficie.' },
+  { pregunta: '¿Cuántos corazones tiene un pulpo?', opciones: ['1', '2', '3', '4'], correcta: 2, explicacion: 'Dos branquiales y uno sistémico.' },
+  { pregunta: '¿Cuál es el océano más grande?', opciones: ['Atlántico', 'Índico', 'Pacífico', 'Ártico'], correcta: 2, explicacion: 'Cubre un tercio del planeta.' },
+  { pregunta: '¿Quién pintó la Mona Lisa?', opciones: ['Miguel Ángel', 'Rafael', 'Leonardo da Vinci', 'Dalí'], correcta: 2, explicacion: 'Está en el Louvre.' },
+  { pregunta: '¿Cuántos colores tiene el arcoíris?', opciones: ['5', '6', '7', '8'], correcta: 2, explicacion: 'Rojo, naranja, amarillo, verde, azul, añil y violeta.' },
+  { pregunta: '¿Cuál es el país más grande del mundo?', opciones: ['Canadá', 'China', 'Rusia', 'EE. UU.'], correcta: 2, explicacion: 'Rusia, con 17 millones de km².' },
+  { pregunta: '¿Cuál es el mamífero más rápido en tierra?', opciones: ['León', 'Guepardo', 'Caballo', 'Antílope'], correcta: 1, explicacion: 'Hasta 110 km/h en carreras cortas.' },
+  { pregunta: '¿Cuántos huesos tiene aproximadamente un adulto?', opciones: ['150', '186', '206', '256'], correcta: 2, explicacion: 'Los bebés tienen más: se van fusionando.' },
+  { pregunta: '¿Cuál es la capital de Australia?', opciones: ['Sídney', 'Melbourne', 'Canberra', 'Perth'], correcta: 2, explicacion: 'Canberra, solución de compromiso entre Sídney y Melbourne.' },
+  { pregunta: '¿Qué instrumento tiene 88 teclas?', opciones: ['Órgano', 'Piano', 'Acordeón', 'Clavicémbalo'], correcta: 1, explicacion: '52 blancas y 36 negras.' },
+  { pregunta: '¿Cuántos jugadores de voleibol hay por equipo en pista?', opciones: ['5', '6', '7', '8'], correcta: 1, explicacion: 'Seis, con rotaciones.' },
+  { pregunta: '¿Qué metal es líquido a temperatura ambiente?', opciones: ['Plomo', 'Mercurio', 'Estaño', 'Zinc'], correcta: 1, explicacion: 'Por eso se usaba en los termómetros.' },
+  { pregunta: '¿Quién escribió «Don Quijote»?', opciones: ['Lope de Vega', 'Cervantes', 'Quevedo', 'Góngora'], correcta: 1, explicacion: 'Miguel de Cervantes, 1605.' },
+  { pregunta: '¿Cuántos días tiene febrero en un año bisiesto?', opciones: ['28', '29', '30', '31'], correcta: 1, explicacion: 'Cada 4 años, casi siempre.' },
+  { pregunta: '¿Qué ave no vuela pero nada a gran velocidad?', opciones: ['Avestruz', 'Pingüino', 'Emú', 'Kiwi'], correcta: 1, explicacion: 'Sus alas le sirven de aletas.' },
+  { pregunta: '¿Qué gas absorben las plantas para hacer la fotosíntesis?', opciones: ['Oxígeno', 'Nitrógeno', 'Dióxido de carbono', 'Hidrógeno'], correcta: 2, explicacion: 'Y liberan oxígeno.' },
+  { pregunta: '¿Cuántos kilómetros tiene una maratón oficial?', opciones: ['21', '35', '42,195', '50'], correcta: 2, explicacion: '42,195 km desde 1921.' },
+  { pregunta: '¿Cuál es el idioma con más hablantes nativos?', opciones: ['Inglés', 'Español', 'Mandarín', 'Hindi'], correcta: 2, explicacion: 'El mandarín, por población.' },
+  { pregunta: '¿Qué banda británica cantó «Hey Jude»?', opciones: ['The Rolling Stones', 'The Beatles', 'Queen', 'Pink Floyd'], correcta: 1, explicacion: 'The Beatles, en 1968.' },
+  { pregunta: '¿Cuántas cuerdas tiene una guitarra española estándar?', opciones: ['4', '5', '6', '7'], correcta: 2, explicacion: 'Seis: E-A-D-G-B-E.' },
+  { pregunta: '¿En qué continente está Egipto?', opciones: ['Asia', 'África', 'Oceanía', 'Europa'], correcta: 1, explicacion: 'El Sinaí es el puente hacia Asia.' },
+  { pregunta: '¿Cuál es el desierto cálido más grande del mundo?', opciones: ['Gobi', 'Atacama', 'Sáhara', 'Kalahari'], correcta: 2, explicacion: 'El Sáhara, casi del tamaño de EE. UU.' },
+  { pregunta: '¿Cuántos satélites naturales tiene la Tierra?', opciones: ['0', '1', '2', '3'], correcta: 1, explicacion: 'La Luna.' },
+  { pregunta: '¿Qué vitamina fabrica nuestro cuerpo con el sol?', opciones: ['Vitamina A', 'Vitamina B12', 'Vitamina C', 'Vitamina D'], correcta: 3, explicacion: 'Por eso «tomar el sol» es importante.' },
+  { pregunta: '¿En qué deporte brilló Roger Federer?', opciones: ['Golf', 'Tenis', 'Criquet', 'Pádel'], correcta: 1, explicacion: '20 Grand Slams.' },
+  { pregunta: '¿Cómo se llama nuestra galaxia?', opciones: ['Andrómeda', 'Vía Láctea', 'Triángulo', 'Sombrero'], correcta: 1, explicacion: 'Andrómeda es la vecina grande.' },
+  { pregunta: 'Según la tradición, ¿cuántos reyes magos había?', opciones: ['2', '3', '4', '7'], correcta: 1, explicacion: 'Melchor, Gaspar y Baltasar.' },
+  { pregunta: '¿Qué fruta se come 12 veces en Nochevieja en España?', opciones: ['Manzanas', 'Uvas', 'Mandarinas', 'Cerezas'], correcta: 1, explicacion: 'Una por campanada desde 1909.' },
+  { pregunta: '¿En qué año cayó el Muro de Berlín?', opciones: ['1985', '1989', '1991', '1993'], correcta: 1, explicacion: 'El 9 de noviembre de 1989.' },
+  { pregunta: '¿Cuál es el animal nacional de China?', opciones: ['Tigre', 'Panda gigante', 'Oso pardo', 'Koala'], correcta: 1, explicacion: 'El panda, tesoro nacional.' },
+  { pregunta: '¿Cuántos minutos tiene un cuarto de hora?', opciones: ['10', '15', '20', '25'], correcta: 1, explicacion: '60 dividido entre 4.' },
+  { pregunta: '¿Qué toca un baterista?', opciones: ['Batería', 'Trompeta', 'Violín', 'Flauta'], correcta: 0, explicacion: 'Con baquetas y mucho ritmo.' },
+  { pregunta: '¿Cuál es la montaña más alta del mundo?', opciones: ['K2', 'Everest', 'Mont Blanc', 'Kilimanjaro'], correcta: 1, explicacion: '8.849 metros.' },
+  { pregunta: '¿En qué fecha es Nochevieja?', opciones: ['24 de diciembre', '31 de diciembre', '5 de enero', '1 de enero'], correcta: 1, explicacion: 'La última noche del año.' }
+];
+
+// Yo Nunca extra para la sala (seguro y divertido).
+const YN_SALA = [
+  'Yo nunca me he dormido en el cine.',
+  'Yo nunca he cantado en la ducha.',
+  'Yo nunca he mentido sobre haber hecho los deberes.',
+  'Yo nunca me he caído delante de mucha gente.',
+  'Yo nunca he hablado dormido/a.',
+  'Yo nunca me he reído sin poder parar en un silencio total.',
+  'Yo nunca he intentado aprender un baile de TikTok.',
+  'Yo nunca me he perdido con el GPS puesto.',
+  'Yo nunca he comido pizza fría al día siguiente.',
+  'Yo nunca he enviado un mensaje a la persona equivocada.',
+  'Yo nunca he fingido saber de qué hablaban en una conversación.',
+  'Yo nunca he practicado un discurso delante del espejo.',
+  'Yo nunca me he quedado hasta ver amanecer.',
+  'Yo nunca he probado un alimento raro por una apuesta.',
+  'Yo nunca he cantado karaoke en público.',
+  'Yo nunca me he disfrazado de algo ridículo.',
+  'Yo nunca he llorado con una película animada.',
+  'Yo nunca me he apuntado al gimnasio en enero para dejarlo en febrero.',
+  'Yo nunca he dicho «última» y me quedé tres más.',
+  'Yo nunca he perdido el tren o el autobús por llegar tarde.',
+  'Yo nunca me he reído de mi propio chiste sin que se riera nadie más.',
+  'Yo nunca he visto una serie entera en un solo día.',
+  'Yo nunca me he presentado un día tarde por mirar mal la fecha.',
+  'Yo nunca he comprado un regalo delante de quien lo recibía.'
+];
+
+const FALLBACK_TRIVIA = [
+  { pregunta: '¿Cuántas uvas se comen tradicionalmente en Nochevieja?', opciones: ['10', '12', '9', '13'], correcta: 1, explicacion: 'Una por campanada.' },
+  { pregunta: '¿Qué país empezó la tradición de las 12 uvas?', opciones: ['México', 'Italia', 'España', 'Portugal'], correcta: 2, explicacion: 'España, hace más de un siglo.' },
+  { pregunta: '¿En qué ciudad suenan las campanadas más famosas de España?', opciones: ['Barcelona', 'Madrid', 'Sevilla', 'Valencia'], correcta: 1, explicacion: 'Puerta del Sol, Madrid.' }
+];
+
+const FALLBACK_YN = [
+  'Yo nunca me he quedado dormido/a en una fiesta.',
+  'Yo nunca he dicho que iba a dormir pronto y me quedé hasta las 6.',
+  'Yo nunca he cantado en karaoke.',
+  'Yo nunca he probado las uvas de la sorte.'
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -37,30 +201,67 @@ const els = {
   estadoConexion: $('estado-conexion'),
   avisoSinConexion: $('aviso-sin-conexion'),
   listaJugadores: $('lista-jugadores'),
-  btnEmpezar: $('btn-empezar'),
+  selectorJuegos: $('selector-juegos'),
   esperandoAnfitrion: $('esperando-anfitrion'),
   btnAsumirHost: $('btn-asumir-host'),
   btnSalir: $('btn-salir'),
+  // has-sido-tu
   zonaJuego: $('zona-juego'),
   numRonda: $('num-ronda'),
   pregunta: $('pregunta'),
-  instruccionVoto: $('instruccion-voto'),
   listaVotacion: $('lista-votacion'),
   miVoto: $('mi-voto'),
   votosRecibidos: $('votos-recibidos'),
-  btnRevelarYa: $('btn-revelar-ya'),
   panelRevela: $('panel-revela'),
   resultadoRevela: $('resultado-revela'),
   listaRecuento: $('lista-recuento'),
   listaVotosDetalle: $('lista-votos-detalle'),
+  // trivia
+  zonaTrivia: $('zona-trivia'),
+  triviaRonda: $('trivia-ronda'),
+  triviaPregunta: $('trivia-pregunta'),
+  triviaOpciones: $('trivia-opciones'),
+  triviaMi: $('trivia-mi'),
+  triviaEstado: $('trivia-estado'),
+  triviaPanel: $('trivia-panel'),
+  triviaCorrecta: $('trivia-correcta'),
+  triviaExplicacion: $('trivia-explicacion'),
+  triviaMarcador: $('trivia-marcador'),
+  // yo-nunca
+  zonaYonunca: $('zona-yonunca'),
+  ynRonda: $('yn-ronda'),
+  ynFrase: $('yn-frase'),
+  ynBotones: $('yn-botones'),
+  ynMi: $('yn-mi'),
+  ynEstado: $('yn-estado'),
+  ynPanel: $('yn-panel'),
+  ynHecho: $('yn-hecho'),
+  ynNunca: $('yn-nunca'),
+  // impostor
+  zonaImpostor: $('zona-impostor'),
+  impRonda: $('imp-ronda'),
+  impFase1: $('imp-fase1'),
+  impRol: $('imp-rol'),
+  impPalabra: $('imp-palabra'),
+  impListo: $('imp-listo'),
+  impVoto: $('imp-voto'),
+  impBotones: $('imp-botones'),
+  impMi: $('imp-mi'),
+  impEstado: $('imp-estado'),
+  impPanel: $('imp-panel'),
+  impResultado: $('imp-resultado'),
+  impPalabras: $('imp-palabras'),
+  impRecuento: $('imp-recuento'),
+  // controles
+  btnRevelarYa: $('btn-revelar-ya'),
   btnSiguiente: $('btn-siguiente'),
+  btnTerminar: $('btn-terminar'),
   esperandoSiguiente: $('esperando-siguiente'),
   toast: $('toast')
 };
 
-function nuevoId() {
-  // sessionStorage: sobrevive a F5 (recarga de la misma pestaña) pero es ÚNICO
-  // por pestaña — así dos pestañas del mismo navegador son jugadores distintos.
+function nuevoIdPestana() {
+  // sessionStorage: sobrevive a F5 pero es ÚNICO por pestaña.
   let guardado = '';
   try { guardado = sessionStorage.getItem('nv-sala-mi-id'); } catch (e) {}
   if (guardado) return guardado;
@@ -90,6 +291,13 @@ function emojiPara(id) {
   return EMOJIS[hash % EMOJIS.length];
 }
 
+function hashStr(s) {
+  let h = 0;
+  const texto = String(s || '');
+  for (let i = 0; i < texto.length; i++) h = (h * 31 + texto.charCodeAt(i)) >>> 0;
+  return h;
+}
+
 function escaparNombre(nombre) {
   return String(nombre || 'Jugador/a').trim().slice(0, 24) || 'Jugador/a';
 }
@@ -107,9 +315,9 @@ function mostrarError(texto) {
   els.mensajeError.classList.toggle('oculto', !texto);
 }
 
-/* ---------------- Estado con persistencia ---------------- */
+/* ---------------- Estado ---------------- */
 
-const miId = nuevoId();
+const miId = nuevoIdPestana();
 let miNombre = '';
 let miEmoji = emojiPara(miId);
 let codigo = '';
@@ -117,15 +325,22 @@ let soyHost = false;
 let enSala = false;
 let entradaEn = 0;
 
-let fase = 'lobby'; // 'lobby' | 'votar' | 'revelado'
+let fase = 'lobby';            // 'lobby' | 'votar' | 'revelado'
+let juegoActual = null;        // null | 'has-sido-tu' | 'trivia' | 'yo-nunca' | 'impostor'
 let ronda = 0;
-let preguntaActual = '';
-let miVoto = null;
-let votosRevelados = [];
-const votosHost = new Map();
+let ultimoEmpieza = null;      // último payload empieza recibido/creado (reenvío a rezagados)
+let miRespuesta = null;        // respuesta propia de la ronda (valor genérico)
+let impPalabraVista = false;   // impostor: fase 1 → 2
+let revelaActual = null;
+let marcador = {};             // trivia: id -> puntos (host autoridad, difundido en revela)
+let correctaHost = null;       // host/trivia: {idx, explicacion}
+let usados = {};               // índices usados por banco para no repetir
+let rondasTotales = 10;        // rondas de «Has sido tú» (elige el anfitrión: 5/10/15)
+
+const respuestasHost = new Map(); // votanteId -> {valor, nombre}
 let esperadosHost = new Set();
 
-const jugadores = new Map();
+const jugadores = new Map(); // id -> {id, nombre, host, emoji, peerId, userId, lastSeen}
 const mensajesVistos = new Set();
 
 let bc = null;
@@ -134,11 +349,31 @@ let roomTrystero = null;
 const accionesTrystero = {};
 let estadoTrystero = 'cargando';
 
+/* ---------------- Bancos de contenido ---------------- */
+
+function bancoTrivia() {
+  const c = (window.CONTENIDO && window.CONTENIDO.trivia) || [];
+  return TRIVIA_SALA.concat(c.length ? c : FALLBACK_TRIVIA);
+}
+
+function bancoYonunca() {
+  const c = (window.CONTENIDO && window.CONTENIDO.yoNunca) || [];
+  const textos = c.map((item) => (typeof item === 'string' ? item : item.texto)).filter(Boolean);
+  return YN_SALA.concat(textos.length ? textos : FALLBACK_YN);
+}
+
+function elegirSinRepetir(banco, clave) {
+  if (!Array.isArray(banco) || banco.length === 0) return null;
+  if (!usados[clave] || usados[clave].length >= banco.length) usados[clave] = [];
+  const libres = banco.map((_, i) => i).filter((i) => !usados[clave].includes(i));
+  const idx = libres[Math.floor(Math.random() * libres.length)];
+  usados[clave].push(idx);
+  return { idx, item: banco[idx] };
+}
+
 /* ---------------- Transporte común ---------------- */
 
 function nuevoIdMensaje() {
-  // idMsg ÚNICO por mensaje: si repitiera el ID de la pestaña, la
-  // deduplicación descartaría los latidos y la sala se quedaría ciega.
   return (window.crypto && typeof crypto.randomUUID === 'function')
     ? crypto.randomUUID()
     : 'm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -225,10 +460,7 @@ async function iniciarTransporte() {
       }
 
       if (typeof roomTrystero.onPeerJoin === 'function') {
-        roomTrystero.onPeerJoin((arg) => {
-          const { peerId, userId } = idPeerDe(arg);
-          enviar('hola', datosPropios());
-        });
+        roomTrystero.onPeerJoin(() => enviar('hola', datosPropios()));
       }
       if (typeof roomTrystero.onPeerLeave === 'function') {
         roomTrystero.onPeerLeave((arg) => {
@@ -261,9 +493,8 @@ function quitarPorPeer(peerId, userId) {
 
 function actualizarEstadoConexion() {
   if (!enSala) return;
-  const numJugadores = jugadores.size;
   const textoTry = estadoTrystero === 'ok' ? 'Conectado por internet' : estadoTrystero === 'fallo' ? 'Modo local (pestañas)' : 'Conectando…';
-  els.estadoConexion.textContent = '📡 ' + textoTry + ' · 👥 Jugadores visibles: ' + numJugadores;
+  els.estadoConexion.textContent = '📡 ' + textoTry + ' · 👥 Jugadores visibles: ' + jugadores.size;
 }
 
 /* ---------------- Presencia ---------------- */
@@ -318,127 +549,173 @@ function purgarJugadores() {
   if (cambio) renderTodo();
 }
 
-/* ---------------- Protocolo del juego ---------------- */
+/* ---------------- Motor genérico de rondas ---------------- */
 
-function manejarAccion(accion, payload, meta) {
-  switch (accion) {
-    case 'hola': {
-      registrarJugador(payload, meta);
-      enviar('presente', datosPropios());
-      if (soyHost && fase !== 'lobby') {
-        enviar('empieza', { juego: 'has-sido-tu', ronda, pregunta: preguntaActual });
-      }
-      break;
-    }
-    case 'presente': {
-      registrarJugador(payload, meta);
-      break;
-    }
-    case 'empieza': {
-      if (payload.juego && payload.juego !== 'has-sido-tu') return;
-      if (typeof payload.ronda !== 'number' || !payload.pregunta) return;
-      if (payload.ronda === ronda && fase !== 'lobby') return;
-      if (payload.ronda < ronda) return;
-      aplicarEmpieza(payload);
-      break;
-    }
-    case 'voto': {
-      if (!soyHost || fase !== 'votar') return;
-      if (payload.ronda !== ronda) return;
-      const votanteId = payload.id || (meta && (meta.userId || meta.peerId)) || '';
-      if (!votanteId || !payload.objetivo) return;
-      votosHost.set(votanteId, {
-        objetivoId: payload.objetivo,
-        objetivoNombre: payload.objetivoNombre || nombreDe(payload.objetivo),
-        nombre: payload.nombre || nombreDe(votanteId)
-      });
-      renderTodo();
-      comprobarRevelado();
-      break;
-    }
-    case 'revela': {
-      if (typeof payload.ronda !== 'number') return;
-      if (payload.ronda < ronda) return;
-      aplicarRevela(payload);
-      break;
-    }
-  }
+function idsOrdenados() {
+  return [...jugadores.keys()].sort();
 }
 
-function elegirPregunta() {
-  if (PREGUNTAS.length === 1) return PREGUNTAS[0];
-  let pregunta = PREGUNTAS[Math.floor(Math.random() * PREGUNTAS.length)];
-  while (pregunta === preguntaActual) {
-    pregunta = PREGUNTAS[Math.floor(Math.random() * PREGUNTAS.length)];
+function empezarJuego(juego) {
+  if (!soyHost) return;
+  const nuevaRonda = fase === 'lobby' ? 1 : ronda + 1;
+  if (nuevaRonda === 1) marcador = {}; // partida nueva: marcador a cero
+  const base = { juego, ronda: nuevaRonda };
+
+  if (juego === 'has-sido-tu') {
+    base.pregunta = elegirSinRepetir(PREGUNTAS_HAS, 'has').item;
+    base.rondasTotales = rondasTotales;
+  } else if (juego === 'trivia') {
+    const t = elegirSinRepetir(bancoTrivia(), 'trivia').item;
+    base.pregunta = t.pregunta;
+    base.opciones = (t.opciones || []).slice(0, 4);
+    base.correctaIdx = Number(t.correcta);
+    base.explicacion = t.explicacion || '';
+  } else if (juego === 'yo-nunca') {
+    base.frase = elegirSinRepetir(bancoYonunca(), 'yonunca').item;
+  } else if (juego === 'impostor') {
+    const pareja = elegirSinRepetir(PAREJAS_IMPOSTOR, 'imp').item;
+    base.seed = nuevoIdMensaje();
+    base.ids = idsOrdenados();
+    base.pareja = pareja;
   }
-  return pregunta;
+
+  ultimoEmpieza = base;
+  enviar('empieza', base);
+  aplicarEmpieza(base);
+}
+
+function reenviarEstado() {
+  // Sincronización para quien entra tarde o recarga (F5): cualquiera que
+  // tenga la ronda en curso la reenvía tal cual (payloads son idempotentes).
+  if (fase !== 'lobby' && ultimoEmpieza) {
+    enviar('empieza', ultimoEmpieza);
+  }
 }
 
 function aplicarEmpieza(datos) {
+  juegoActual = datos.juego;
   ronda = datos.ronda;
-  preguntaActual = datos.pregunta;
+  ultimoEmpieza = datos;
+  if (datos.ronda === 1) marcador = {};
+  if (typeof datos.rondasTotales === 'number') rondasTotales = datos.rondasTotales;
+  correctaHost = juegoActual === 'trivia' && typeof datos.correctaIdx === 'number'
+    ? { idx: datos.correctaIdx, explicacion: datos.explicacion || '' }
+    : null;
   fase = 'votar';
-  miVoto = null;
-  votosRevelados = [];
+  miRespuesta = null;
+  impPalabraVista = false;
+  revelaActual = null;
   if (soyHost) {
-    votosHost.clear();
+    respuestasHost.clear();
     esperadosHost = new Set(jugadores.keys());
     esperadosHost.add(miId);
   }
   renderTodo();
 }
 
-function empezarPartida() {
-  if (!soyHost) return;
-  const nuevaRonda = fase === 'lobby' ? 1 : ronda + 1;
-  const payload = { juego: 'has-sido-tu', ronda: nuevaRonda, pregunta: elegirPregunta() };
-  aplicarEmpieza(payload);
-  enviar('empieza', payload);
+function aplicarLobby() {
+  fase = 'lobby';
+  juegoActual = null;
+  ultimoEmpieza = null;
+  revelaActual = null;
+  miRespuesta = null;
+  if (soyHost) { respuestasHost.clear(); marcador = {}; }
+  renderTodo();
 }
 
-function votar(objetivoId) {
-  if (fase !== 'votar' || miVoto) return;
-  miVoto = objetivoId;
-  const objetivoNombre = nombreDe(objetivoId);
-  enviar('voto', { ronda, objetivo: objetivoId, objetivoNombre, id: miId, nombre: miNombre });
-  renderTodo();
+function enviarRespuesta(valor) {
+  if (fase !== 'votar' || miRespuesta !== null || valor === null || valor === undefined) return;
+  miRespuesta = valor;
+  enviar('resp', { ronda, juego: juegoActual, valor, id: miId, nombre: miNombre });
   if (soyHost) {
-    votosHost.set(miId, { objetivoId, objetivoNombre, nombre: miNombre });
+    respuestasHost.set(miId, { valor, nombre: miNombre });
     renderTodo();
-    comprobarRevelado();
+    comprobarTodasLasRespuestas();
+  } else {
+    renderTodo();
   }
 }
 
-function comprobarRevelado() {
+function comprobarTodasLasRespuestas() {
   if (!soyHost || fase !== 'votar') return;
   if (esperadosHost.size === 0) esperadosHost = new Set(jugadores.keys());
-  const todosHanVotado = [...esperadosHost].every((id) => votosHost.has(id));
-  if (todosHanVotado && votosHost.size > 0) revelarAhora();
+  esperadosHost.add(miId);
+  const todos = [...esperadosHost].every((id) => respuestasHost.has(id));
+  // No revelar si el anfitrión está solo en la ronda: mejor esperar al resto
+  // (para pruebas en solitario está el botón «Revelar ya»).
+  if (todos && respuestasHost.size > 0 && esperadosHost.size >= 2) revelarJuego();
 }
 
-function revelarAhora() {
+function revelarJuego() {
   if (!soyHost || fase !== 'votar') return;
-  const votos = [...votosHost.entries()].map(([votanteId, voto]) => ({
-    votanteId,
-    votanteNombre: voto.nombre || nombreDe(votanteId),
-    objetivoId: voto.objetivoId,
-    objetivoNombre: voto.objetivoNombre || nombreDe(voto.objetivoId)
+  const respuestas = [...respuestasHost.entries()].map(([id, r]) => ({
+    id, nombre: r.nombre || nombreDe(id), valor: r.valor
   }));
-  const payload = { ronda, votos };
+
+  let payload = { juego: juegoActual, ronda };
+
+  if (juegoActual === 'has-sido-tu') {
+    payload.votos = respuestas.map((r) => ({
+      votanteId: r.id, votanteNombre: r.nombre,
+      objetivoId: r.valor, objetivoNombre: nombreDe(r.valor)
+    }));
+    // Puntuación estilo «¡Ese eres tú!» (PlayStation): el más votado +2
+    // y +1 a cada quien votó a la mayoría. Empates: todos los empatados +2.
+    const recuentoRonda = new Map();
+    for (const r of respuestas) {
+      recuentoRonda.set(r.valor, (recuentoRonda.get(r.valor) || 0) + 1);
+    }
+    let maxVotos = 0;
+    for (const n of recuentoRonda.values()) maxVotos = Math.max(maxVotos, n);
+    const ganadores = [...recuentoRonda.entries()].filter(([, n]) => n === maxVotos).map(([id]) => id);
+    const puntosRonda = {};
+    for (const idG of ganadores) puntosRonda[idG] = (puntosRonda[idG] || 0) + 2;
+    for (const r of respuestas) {
+      if (ganadores.includes(r.valor)) puntosRonda[r.id] = (puntosRonda[r.id] || 0) + 1;
+    }
+    for (const [id, p] of Object.entries(puntosRonda)) marcador[id] = (marcador[id] || 0) + p;
+    payload.ganadores = ganadores;
+    payload.puntosRonda = puntosRonda;
+    payload.marcador = { ...marcador };
+  } else if (juegoActual === 'trivia') {
+    const correctaIdx = correctaHost ? correctaHost.idx : -1;
+    const aciertos = respuestas.filter((r) => Number(r.valor) === correctaIdx);
+    for (const a of aciertos) marcador[a.id] = (marcador[a.id] || 0) + 1;
+    payload.correctaIdx = correctaIdx;
+    payload.explicacion = correctaHost ? correctaHost.explicacion : '';
+    payload.aciertos = aciertos.map((a) => a.id);
+    payload.marcador = { ...marcador };
+  } else if (juegoActual === 'yo-nunca') {
+    payload.hecho = respuestas.filter((r) => r.valor === 'hecho').map((r) => ({ id: r.id, nombre: r.nombre }));
+    payload.nunca = respuestas.filter((r) => r.valor !== 'hecho').map((r) => ({ id: r.id, nombre: r.nombre }));
+  } else if (juegoActual === 'impostor') {
+    payload.votos = respuestas.map((r) => ({
+      votanteId: r.id, votanteNombre: r.nombre,
+      objetivoId: r.valor, objetivoNombre: nombreDe(r.valor)
+    }));
+    const ids = (ultimoEmpieza && ultimoEmpieza.ids) || idsOrdenados();
+    payload.impostorId = ids[hashStr(ultimoEmpieza.seed) % ids.length];
+    payload.pareja = ultimoEmpieza.pareja;
+  }
+
   aplicarRevela(payload);
   enviar('revela', payload);
 }
 
 function aplicarRevela(datos) {
+  if (typeof datos.ronda !== 'number') return;
+  if (datos.juego === 'lobby') { aplicarLobby(); return; }
+  juegoActual = datos.juego;
   ronda = datos.ronda;
   fase = 'revelado';
-  votosRevelados = Array.isArray(datos.votos) ? datos.votos : [];
+  revelaActual = datos;
+  if (datos.juego === 'trivia' && datos.marcador) marcador = datos.marcador;
   renderTodo();
 }
 
 /* ---------------- Render ---------------- */
 
-function crearItemJugador(jugador) {
+function crearItemJugador(jugador, extra) {
   const li = document.createElement('li');
   li.className = 'jugador-item';
 
@@ -463,6 +740,12 @@ function crearItemJugador(jugador) {
     tu.textContent = ' (Tú)';
     insignias.appendChild(tu);
   }
+  if (extra) {
+    const etiqueta = document.createElement('span');
+    etiqueta.className = 'insignia-host';
+    etiqueta.textContent = extra;
+    insignias.appendChild(etiqueta);
+  }
 
   li.append(avatar, nombre, insignias);
   return li;
@@ -480,50 +763,69 @@ function renderLobby() {
   const sinConexion = enSala && !hayOtros() && Date.now() - entradaEn > 5000;
   els.avisoSinConexion.classList.toggle('oculto', !sinConexion);
 
-  els.btnEmpezar.classList.toggle('oculto', !(soyHost && fase === 'lobby'));
-
-  // Buscar si hay algún host activo en la lista
-  const hayHostActivo = [...jugadores.values()].some(j => j.host);
+  const esHostLobby = soyHost && fase === 'lobby';
+  els.selectorJuegos.classList.toggle('oculto', !esHostLobby);
   const esInvitadoLobby = !soyHost && fase === 'lobby';
   els.esperandoAnfitrion.classList.toggle('oculto', !esInvitadoLobby);
   if (els.btnAsumirHost) {
+    const hayHostActivo = [...jugadores.values()].some((j) => j.host);
     els.btnAsumirHost.classList.toggle('oculto', !(esInvitadoLobby && !hayHostActivo));
   }
 
-  if (esInvitadoLobby && hayHostActivo) {
-    const hostObj = [...jugadores.values()].find(j => j.host);
-    els.esperandoAnfitrion.textContent = '👑 Esperando a que ' + (hostObj ? hostObj.nombre : 'el anfitrión') + ' pulse «Empezar» en su pantalla…';
+  if (esInvitadoLobby && hayOtros()) {
+    const hostObj = [...jugadores.values()].find((j) => j.host);
+    els.esperandoAnfitrion.textContent = hostObj
+      ? '👑 Esperando a que ' + hostObj.nombre + ' elija juego y pulse «Empezar» en su pantalla…'
+      : 'No hay anfitrión en la sala todavía.';
   } else if (esInvitadoLobby) {
     els.esperandoAnfitrion.textContent = 'No hay anfitrión en la sala todavía.';
   }
 }
 
-function renderVotacion() {
+/* --- has-sido-tu --- */
+
+function renderHasVotar() {
+  els.numRonda.textContent = ronda + ' / ' + rondasTotales;
+  els.pregunta.textContent = (ultimoEmpieza && ultimoEmpieza.pregunta) || '';
   els.listaVotacion.textContent = '';
   const lista = [...jugadores.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   for (const jugador of lista) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'opcion-btn' + (miVoto === jugador.id ? ' elegida' : '');
+    btn.className = 'opcion-btn' + (miRespuesta === jugador.id ? ' elegida' : '');
     btn.textContent = jugador.emoji + ' ' + jugador.nombre;
-    btn.disabled = fase !== 'votar' || Boolean(miVoto);
-    btn.addEventListener('click', () => votar(jugador.id));
+    btn.disabled = Boolean(miRespuesta);
+    btn.addEventListener('click', () => enviarRespuesta(jugador.id));
     els.listaVotacion.appendChild(btn);
   }
+  els.miVoto.classList.toggle('oculto', !miRespuesta);
+  els.miVoto.textContent = miRespuesta ? '✅ Has votado a ' + nombreDe(miRespuesta) + '. Esperando a los demás…' : '';
+
+  if (soyHost) {
+    const total = jugadores.size;
+    els.votosRecibidos.textContent = 'Votos recibidos: ' + respuestasHost.size + ' / ' + total;
+    els.votosRecibidos.classList.remove('oculto');
+    els.btnRevelarYa.classList.toggle('oculto', respuestasHost.size === 0);
+  } else {
+    els.votosRecibidos.classList.add('oculto');
+    els.btnRevelarYa.classList.add('oculto');
+  }
+  els.panelRevela.classList.add('oculto');
 }
 
-function renderRevela() {
+function renderHasRevela() {
+  const votos = (revelaActual && revelaActual.votos) || [];
+  els.panelRevela.classList.remove('oculto');
   els.listaRecuento.textContent = '';
   els.listaVotosDetalle.textContent = '';
-  if (fase !== 'revelado') return;
 
-  if (votosRevelados.length === 0) {
+  if (votos.length === 0) {
     els.resultadoRevela.textContent = 'Sin votos esta vez. 🤷';
     return;
   }
 
   const recuento = new Map();
-  for (const voto of votosRevelados) {
+  for (const voto of votos) {
     const actual = recuento.get(voto.objetivoId) || {
       nombre: voto.objetivoNombre || nombreDe(voto.objetivoId),
       emoji: emojiDe(voto.objetivoId),
@@ -535,16 +837,23 @@ function renderRevela() {
   const ordenado = [...recuento.values()].sort((a, b) => b.votos - a.votos || a.nombre.localeCompare(b.nombre, 'es'));
   const maximo = ordenado[0].votos;
   const ganadores = ordenado.filter((item) => item.votos === maximo);
+  const idsGanadores = (revelaActual && revelaActual.ganadores) || ganadores.map((g) => g.id);
 
-  if (ganadores.length === 1) {
-    els.resultadoRevela.textContent = '👉 ¡Has sido tú, ' + ganadores[0].nombre + '! 🎉';
-  } else {
-    els.resultadoRevela.textContent = '👉 ¡Empate! Ha sido ' + ganadores.map((g) => g.nombre).join(', ') + ' 🎉';
-  }
+  const esFinal = ronda >= rondasTotales;
+  const textoRonda = ganadores.length === 1
+    ? '👉 ¡Has sido tú, ' + ganadores[0].nombre + '! 🎉'
+    : '👉 ¡Empate! Han sido ' + ganadores.map((g) => g.nombre).join(', ') + ' 🎉';
+
+  const puntosRonda = (revelaActual && revelaActual.puntosRonda) || {};
+  const marcadorActual = (revelaActual && revelaActual.marcador) || {};
+  const misPuntos = puntosRonda[miId] || 0;
+  els.resultadoRevela.textContent = esFinal
+    ? '🏁 Última ronda jugada. ' + textoRonda + (misPuntos ? ' (+' + misPuntos + ' para ti)' : '')
+    : textoRonda + (misPuntos ? ' +' + misPuntos + ' para ti' : '');
 
   for (const item of ordenado) {
     const li = document.createElement('li');
-    li.className = 'jugador-item' + (ganadores.some((g) => g.nombre === item.nombre) ? ' recuento-item ganador' : '');
+    li.className = 'jugador-item' + (item.votos === maximo ? ' recuento-item ganador' : '');
     const avatar = document.createElement('span');
     avatar.className = 'avatar';
     avatar.textContent = item.emoji;
@@ -553,59 +862,276 @@ function renderRevela() {
     nombre.textContent = item.nombre;
     const badge = document.createElement('span');
     badge.className = 'insignia-host';
-    badge.textContent = item.votos + ' voto' + (item.votos === 1 ? '' : 's');
+    badge.textContent = item.votos + ' voto' + (item.votos === 1 ? '' : 's') + (idsGanadores.includes(item.id) ? ' · +2' : '');
     li.append(avatar, nombre, badge);
     els.listaRecuento.appendChild(li);
   }
 
-  els.btnSiguiente.classList.toggle('oculto', !soyHost);
-  els.esperandoSiguiente.classList.toggle('oculto', soyHost);
+  // Marcador acumulado (podio si es la última ronda)
+  const entradas = Object.entries(marcadorActual).sort((a, b) => b[1] - a[1]);
+  const medallas = ['🥇', '🥈', '🥉'];
+  const separador = document.createElement('li');
+  separador.className = 'jugador-item';
+  separador.textContent = esFinal ? '🏁 PODIO FINAL' : '📊 Marcador';
+  els.listaRecuento.appendChild(separador);
+
+  if (entradas.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'jugador-item';
+    li.textContent = 'Aún sin puntos: ¡a por la siguiente!';
+    els.listaRecuento.appendChild(li);
+  }
+  entradas.forEach(([id, puntos], i) => {
+    const li = document.createElement('li');
+    li.className = 'jugador-item' + (esFinal && i === 0 ? ' recuento-item ganador' : '');
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.textContent = esFinal ? (medallas[i] || '🎖️') : emojiDe(id);
+    const nombre = document.createElement('span');
+    nombre.className = 'nombre-jugador';
+    nombre.textContent = nombreDe(id);
+    const badge = document.createElement('span');
+    badge.className = 'insignia-host';
+    const ganados = puntosRonda[id] || 0;
+    badge.textContent = puntos + ' punto' + (puntos === 1 ? '' : 's') + (ganados ? ' (+' + ganados + ')' : '');
+    li.append(avatar, nombre, badge);
+    els.listaRecuento.appendChild(li);
+  });
+
+  els.listaVotosDetalle.textContent = 'Quien votó: ' + votos.map((v) => v.votanteNombre + ' → ' + v.objetivoNombre).join(' · ');
 }
+
+/* --- trivia --- */
+
+function renderTriviaVotar() {
+  els.triviaRonda.textContent = String(ronda);
+  els.triviaPregunta.textContent = (ultimoEmpieza && ultimoEmpieza.pregunta) || '';
+  const opciones = (ultimoEmpieza && ultimoEmpieza.opciones) || [];
+  els.triviaOpciones.textContent = '';
+  opciones.forEach((opcion, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'opcion-btn' + (miRespuesta === i ? ' elegida' : '');
+    btn.textContent = String.fromCharCode(65 + i) + ') ' + opcion;
+    btn.disabled = miRespuesta !== null;
+    btn.addEventListener('click', () => enviarRespuesta(i));
+    els.triviaOpciones.appendChild(btn);
+  });
+  els.triviaMi.classList.toggle('oculto', miRespuesta === null);
+  els.triviaMi.textContent = miRespuesta !== null ? '✅ Respondiste ' + String.fromCharCode(65 + miRespuesta) + '. Esperando…' : '';
+
+  if (soyHost) {
+    els.triviaEstado.textContent = 'Respuestas: ' + respuestasHost.size + ' / ' + jugadores.size;
+    els.triviaEstado.classList.remove('oculto');
+    els.btnRevelarYa.classList.toggle('oculto', respuestasHost.size === 0);
+  } else {
+    els.triviaEstado.classList.add('oculto');
+    els.btnRevelarYa.classList.add('oculto');
+  }
+  els.triviaPanel.classList.add('oculto');
+}
+
+function renderTriviaRevela() {
+  els.triviaPanel.classList.remove('oculto');
+  const opciones = (ultimoEmpieza && ultimoEmpieza.opciones) || [];
+  const correctaIdx = (revelaActual && revelaActual.correctaIdx);
+  els.triviaOpciones.textContent = '';
+  opciones.forEach((opcion, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    let clase = 'opcion-btn';
+    if (i === correctaIdx) clase += ' correcta';
+    else if (miRespuesta === i) clase += ' fallada';
+    btn.className = clase;
+    btn.textContent = String.fromCharCode(65 + i) + ') ' + opcion;
+    btn.disabled = true;
+    els.triviaOpciones.appendChild(btn);
+  });
+
+  const acierte = revelaActual && Array.isArray(revelaActual.aciertos) && revelaActual.aciertos.includes(miId);
+  els.triviaCorrecta.textContent = acierte
+    ? '🎉 ¡Correcto! +1 punto'
+    : (miRespuesta !== null ? '❌ Fallaste. La correcta era ' + String.fromCharCode(65 + correctaIdx) + '.' : '⏭️ No respondiste. La correcta era ' + String.fromCharCode(65 + correctaIdx) + '.');
+  els.triviaExplicacion.textContent = (revelaActual && revelaActual.explicacion) || '';
+
+  els.triviaMarcador.textContent = '';
+  const entradas = Object.entries(revelaActual && revelaActual.marcador || {}).sort((a, b) => b[1] - a[1]);
+  for (const [id, puntos] of entradas) {
+    const li = document.createElement('li');
+    li.className = 'jugador-item';
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.textContent = emojiDe(id);
+    const nombre = document.createElement('span');
+    nombre.className = 'nombre-jugador';
+    nombre.textContent = nombreDe(id);
+    const badge = document.createElement('span');
+    badge.className = 'insignia-host';
+    badge.textContent = puntos + ' punto' + (puntos === 1 ? '' : 's');
+    li.append(avatar, nombre, badge);
+    els.triviaMarcador.appendChild(li);
+  }
+}
+
+/* --- yo-nunca --- */
+
+function renderYonuncaVotar() {
+  els.ynRonda.textContent = String(ronda);
+  const texto = (ultimoEmpieza && ultimoEmpieza.frase) || '';
+  els.ynFrase.textContent = /^yo nunca/i.test(texto) ? texto : 'Yo nunca nunca… ' + texto;
+  els.ynBotones.textContent = '';
+  const opciones = [['hecho', '🙋 Yo lo he hecho'], ['nunca', '🙅 Nunca']];
+  for (const [valor, texto] of opciones) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'opcion-btn' + (miRespuesta === valor ? ' elegida' : '');
+    btn.textContent = texto;
+    btn.disabled = miRespuesta !== null;
+    btn.addEventListener('click', () => enviarRespuesta(valor));
+    els.ynBotones.appendChild(btn);
+  }
+  els.ynMi.classList.toggle('oculto', !miRespuesta);
+  els.ynMi.textContent = miRespuesta ? '✅ Respuesta guardada en secreto. Esperando…' : '';
+
+  if (soyHost) {
+    els.ynEstado.textContent = 'Respuestas: ' + respuestasHost.size + ' / ' + jugadores.size;
+    els.ynEstado.classList.remove('oculto');
+    els.btnRevelarYa.classList.toggle('oculto', respuestasHost.size === 0);
+  } else {
+    els.ynEstado.classList.add('oculto');
+    els.btnRevelarYa.classList.add('oculto');
+  }
+  els.ynPanel.classList.add('oculto');
+}
+
+function renderYonuncaRevela() {
+  els.ynPanel.classList.remove('oculto');
+  const hecho = (revelaActual && revelaActual.hecho) || [];
+  const nunca = (revelaActual && revelaActual.nunca) || [];
+  els.ynHecho.textContent = hecho.length
+    ? '🥃 Lo han hecho (les toca beber): ' + hecho.map((h) => h.nombre).join(', ')
+    : '😅 Nadie lo ha hecho. ¡Esta vez nadie bebe!';
+  els.ynNunca.textContent = nunca.length
+    ? '🍹 A salvo: ' + nunca.map((h) => h.nombre).join(', ')
+    : '';
+}
+
+/* --- impostor --- */
+
+function renderImpostorVotar() {
+  els.impRonda.textContent = String(ronda);
+  const datos = ultimoEmpieza || {};
+  const ids = Array.isArray(datos.ids) ? datos.ids : idsOrdenados();
+  const pareja = (datos.pareja) || ['?', '?'];
+  const esImpostor = ids[hashStr(datos.seed) % ids.length] === miId;
+  const palabra = esImpostor ? pareja[1] : pareja[0];
+
+  els.impRol.textContent = esImpostor ? '🕵️ Podrías ser el impostor…' : '✅ Palabra normal';
+  els.impPalabra.textContent = palabra;
+
+  els.impVoto.classList.toggle('oculto', !impPalabraVista);
+  if (impPalabraVista) {
+    els.impBotones.textContent = '';
+    const lista = [...jugadores.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    for (const jugador of lista) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opcion-btn' + (miRespuesta === jugador.id ? ' elegida' : '');
+      btn.textContent = jugador.emoji + ' ' + jugador.nombre;
+      btn.disabled = miRespuesta !== null;
+      btn.addEventListener('click', () => enviarRespuesta(jugador.id));
+      els.impBotones.appendChild(btn);
+    }
+    els.impMi.classList.toggle('oculto', !miRespuesta);
+    els.impMi.textContent = miRespuesta ? '✅ Acusaste a ' + nombreDe(miRespuesta) + '. Esperando…' : '';
+  }
+
+  if (soyHost) {
+    els.impEstado.textContent = 'Acusaciones: ' + respuestasHost.size + ' / ' + jugadores.size;
+    els.impEstado.classList.remove('oculto');
+    els.btnRevelarYa.classList.toggle('oculto', respuestasHost.size === 0);
+  } else {
+    els.impEstado.classList.add('oculto');
+    els.btnRevelarYa.classList.add('oculto');
+  }
+  els.impPanel.classList.add('oculto');
+}
+
+function renderImpostorRevela() {
+  els.impPanel.classList.remove('oculto');
+  const impId = revelaActual && revelaActual.impostorId;
+  const pareja = (revelaActual && revelaActual.pareja) || ['?', '?'];
+  const votos = (revelaActual && revelaActual.votos) || [];
+
+  const recuento = new Map();
+  for (const v of votos) {
+    recuento.set(v.objetivoId, (recuento.get(v.objetivoId) || 0) + 1);
+  }
+  let maxVotos = 0;
+  for (const n of recuento.values()) maxVotos = Math.max(maxVotos, n);
+  const masVotados = [...recuento.entries()].filter(([, n]) => n === maxVotos).map(([id]) => id);
+  const cazado = masVotados.length === 1 && masVotados[0] === impId;
+
+  els.impResultado.textContent = cazado
+    ? '🎯 ¡Cazado! El impostor era ' + nombreDe(impId) + '. 🥃 ¡Le toca beber!'
+    : '🕵️ Se escapó: era ' + nombreDe(impId) + '. 🥃 ¡Bebéis los que acusasteis mal!';
+
+  els.impPalabras.textContent = 'Palabras: «' + pareja[0] + '» (todos) y «' + pareja[1] + '» (impostor).';
+
+  els.impRecuento.textContent = '';
+  const nombresAcusados = [...recuento.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, n]) => nombreDe(id) + ' (' + n + ')');
+  const li = document.createElement('li');
+  li.className = 'jugador-item';
+  li.textContent = 'Acusaciones: ' + (nombresAcusados.join(', ') || 'ninguna');
+  els.impRecuento.appendChild(li);
+}
+
+/* --- render global --- */
 
 function renderJuego() {
   const enJuego = fase !== 'lobby';
-  els.zonaJuego.classList.toggle('oculto', !enJuego);
-  document.querySelector('.zona-sala').classList.toggle('oculto', enJuego);
+  els.zonaJuego.classList.toggle('oculto', !enJuego || juegoActual !== 'has-sido-tu');
+  els.zonaTrivia.classList.toggle('oculto', !enJuego || juegoActual !== 'trivia');
+  els.zonaYonunca.classList.toggle('oculto', !enJuego || juegoActual !== 'yo-nunca');
+  els.zonaImpostor.classList.toggle('oculto', !enJuego || juegoActual !== 'impostor');
+
+  // Controles comunes
+  const esHostJuego = soyHost && enJuego;
+  const esFinalHas = juegoActual === 'has-sido-tu' && ronda >= rondasTotales;
+  const haySiguiente = esHostJuego && fase === 'revelado' && !esFinalHas;
+  els.btnSiguiente.classList.toggle('oculto', !haySiguiente);
+  if (haySiguiente && juegoActual === 'has-sido-tu') {
+    els.btnSiguiente.textContent = 'Siguiente ronda (' + Math.min(ronda + 1, rondasTotales) + '/' + rondasTotales + ') ▶️';
+  }
+  els.btnTerminar.classList.toggle('oculto', !esHostJuego);
+  if (esHostJuego && esFinalHas && fase === 'revelado') els.btnTerminar.textContent = '🏁 Ver podio y volver a juegos';
+  else els.btnTerminar.textContent = '🏁 Terminar juego';
+  els.esperandoSiguiente.classList.toggle('oculto', !(enJuego && !soyHost && fase === 'revelado' && !esFinalHas));
+  if (!esHostJuego) els.btnRevelarYa.classList.add('oculto');
 
   if (!enJuego) return;
 
-  els.numRonda.textContent = String(ronda);
-  els.pregunta.textContent = preguntaActual || '¿Preparados?';
-
-  if (fase === 'votar') {
-    els.panelRevela.classList.add('oculto');
-    els.miVoto.classList.toggle('oculto', !miVoto);
-    els.miVoto.textContent = miVoto ? '✅ Has votado a ' + nombreDe(miVoto) + '. Esperando a los demás…' : '';
-    renderVotacion();
-    if (soyHost) {
-      const total = jugadores.size; // el mapa ya incluye al anfitrión
-      const votados = votosHost.size;
-      els.votosRecibidos.textContent = 'Votos recibidos: ' + votados + ' / ' + total;
-      els.votosRecibidos.classList.remove('oculto');
-      els.btnRevelarYa.classList.toggle('oculto', votados === 0);
-    } else {
-      els.votosRecibidos.classList.add('oculto');
-      els.btnRevelarYa.classList.add('oculto');
-    }
-  } else if (fase === 'revelado') {
-    els.panelRevela.classList.remove('oculto');
-    els.miVoto.classList.add('oculto');
-    els.votosRecibidos.classList.add('oculto');
-    els.btnRevelarYa.classList.add('oculto');
-    renderRevela();
+  if (juegoActual === 'has-sido-tu') {
+    fase === 'votar' ? renderHasVotar() : renderHasRevela();
+  } else if (juegoActual === 'trivia') {
+    fase === 'votar' ? renderTriviaVotar() : renderTriviaRevela();
+  } else if (juegoActual === 'yo-nunca') {
+    fase === 'votar' ? renderYonuncaVotar() : renderYonuncaRevela();
+  } else if (juegoActual === 'impostor') {
+    fase === 'votar' ? renderImpostorVotar() : renderImpostorRevela();
   }
 }
 
 function renderTodo() {
   actualizarEstadoConexion();
-  if (fase === 'lobby') {
-    renderLobby();
-  } else {
-    renderJuego();
-  }
+  document.querySelector('.zona-sala').classList.toggle('oculto', fase !== 'lobby');
+  if (fase === 'lobby') renderLobby();
+  else renderJuego();
 }
 
-/* ---------------- Entrar a la sala con persistencia ---------------- */
+/* ---------------- Entrar a la sala ---------------- */
 
 function enlaceDe(codigoSala) {
   const url = new URL(window.location.href);
@@ -635,15 +1161,9 @@ async function entrar({ esHost, codigoDestino }) {
   soyHost = Boolean(esHost);
   enSala = true;
   entradaEn = Date.now();
-  fase = 'lobby';
-  ronda = 0;
-  miVoto = null;
-  votosHost.clear();
-  esperadosHost.clear();
-  jugadores.clear();
+  aplicarLobby();
 
-  // Persistencia POR PESTAÑA (sessionStorage): F5 recupera rol y sala sin
-  // contaminar otras pestañas. En localStorage solo el nombre (comodidad).
+  // Persistencia POR PESTAÑA (sessionStorage): F5 recupera rol y sala.
   try {
     sessionStorage.setItem('nv-sala-nombre', miNombre);
     sessionStorage.setItem('nv-sala-codigo', codigo);
@@ -701,12 +1221,36 @@ els.btnCopiar.addEventListener('click', async () => {
   }
 });
 
-els.btnEmpezar.addEventListener('click', empezarPartida);
-els.btnSiguiente.addEventListener('click', empezarPartida);
-els.btnRevelarYa.addEventListener('click', revelarAhora);
+document.querySelectorAll('#selector-juegos [data-juego]').forEach((btn) => {
+  btn.addEventListener('click', () => empezarJuego(btn.dataset.juego));
+});
+
+document.querySelectorAll('#fila-rondas [data-rondas]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    rondasTotales = Number(btn.dataset.rondas) || 10;
+    document.querySelectorAll('#fila-rondas [data-rondas]').forEach((b) => {
+      b.className = 'btn ' + (Number(b.dataset.rondas) === rondasTotales ? 'btn-primario' : 'btn-secundario');
+    });
+  });
+});
+
+els.btnSiguiente.addEventListener('click', () => {
+  if (soyHost && juegoActual) empezarJuego(juegoActual); // siguiente ronda del MISMO juego
+});
+els.btnTerminar.addEventListener('click', () => {
+  if (!soyHost) return;
+  const payload = { juego: 'lobby', ronda: ronda + 1 };
+  aplicarLobby();
+  enviar('empieza', payload);
+});
+els.btnRevelarYa.addEventListener('click', revelarJuego);
+els.impListo.addEventListener('click', () => {
+  impPalabraVista = true;
+  renderTodo();
+});
 els.btnAsumirHost.addEventListener('click', () => {
   soyHost = true;
-  try { localStorage.setItem('nv-sala-host', '1'); } catch (e) {}
+  try { sessionStorage.setItem('nv-sala-host', '1'); } catch (e) {}
   enviar('presente', datosPropios());
   renderTodo();
   mostrarToast('¡Ahora eres el anfitrión 👑!');
@@ -721,14 +1265,59 @@ els.btnSalir.addEventListener('click', () => {
   window.location.href = window.location.pathname;
 });
 
-/* ---------------- Arranque automático (recuperación por F5) ---------------- */
+/* ---------------- Protocolo: recepción ---------------- */
+
+function manejarAccion(accion, payload, meta) {
+  switch (accion) {
+    case 'hola': {
+      registrarJugador(payload, meta);
+      enviar('presente', datosPropios());
+      // Re-sincronización universal: si tengo una ronda en curso, la comparto
+      // (el host lo hace siempre; los invitados ayudan a un host que recargó).
+      reenviarEstado();
+      break;
+    }
+    case 'presente': {
+      registrarJugador(payload, meta);
+      break;
+    }
+    case 'empieza': {
+      if (payload.juego === 'lobby') { aplicarLobby(); return; }
+      if (!JUEGOS_SALA.includes(payload.juego)) return;
+      if (typeof payload.ronda !== 'number' || payload.ronda < 1) return;
+      if (payload.ronda === ronda && fase !== 'lobby' && juegoActual === payload.juego) return;
+      if (payload.ronda < ronda) return;
+      aplicarEmpieza(payload);
+      break;
+    }
+    case 'resp': {
+      if (!soyHost || fase !== 'votar') return;
+      if (payload.ronda !== ronda) return;
+      const votanteId = payload.id || (meta && (meta.userId || meta.peerId)) || '';
+      if (!votanteId || payload.valor === undefined || payload.valor === null) return;
+      respuestasHost.set(votanteId, {
+        valor: payload.valor,
+        nombre: payload.nombre || nombreDe(votanteId)
+      });
+      renderTodo();
+      comprobarTodasLasRespuestas();
+      break;
+    }
+    case 'revela': {
+      if (typeof payload.ronda !== 'number') return;
+      if (payload.ronda < ronda) return;
+      aplicarRevela(payload);
+      break;
+    }
+  }
+}
+
+/* ---------------- Arranque ---------------- */
 
 (function init() {
   const params = new URLSearchParams(window.location.search);
   const codigoUrl = normalizarCodigo(params.get('sala') || '');
-  if (codigoUrl) {
-    els.codigoUnirse.value = codigoUrl;
-  }
+  if (codigoUrl) els.codigoUnirse.value = codigoUrl;
 
   try {
     const nombreSesion = sessionStorage.getItem('nv-sala-nombre');
@@ -737,8 +1326,6 @@ els.btnSalir.addEventListener('click', () => {
     const hostGuardado = sessionStorage.getItem('nv-sala-host') === '1';
     if (nombreGuardado) els.nombre.value = nombreGuardado;
 
-    // Recarga (F5) de una pestaña con sala activa: reconectar con SU rol.
-    // Si la URL trae otra sala distinta, manda la URL (entrar como invitado).
     if (codigoGuardado && nombreGuardado && (codigoUrl === '' || codigoUrl === codigoGuardado)) {
       els.codigoUnirse.value = codigoGuardado;
       setTimeout(() => {
@@ -750,3 +1337,14 @@ els.btnSalir.addEventListener('click', () => {
 
   els.nombre.focus();
 })();
+
+// Ayuda para pruebas (sin efectos en el juego).
+window.NVSala = {
+  get jugadores() { return [...jugadores.values()]; },
+  get fase() { return fase; },
+  get juego() { return juegoActual; },
+  get ronda() { return ronda; },
+  get soyHost() { return soyHost; },
+  get miId() { return miId; },
+  enviar
+};

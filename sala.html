@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Sala multijugador · Nochevieja Party</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%F0%9F%8D%87%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/estilos.css">
   <style>
     /* Estilos mínimos propios de la sala (el resto viene de css/estilos.css). */
@@ -74,6 +75,14 @@
     }
     .zona-sala { margin-bottom: 16px; text-align: left; }
     .zona-sala .seccion-titulo { margin-top: 4px; }
+    .selector-juegos { display: flex; flex-direction: column; gap: 12px; }
+    .imp-palabra {
+      font-size: clamp(2.2rem, 12vw, 3.4rem);
+      font-weight: 900;
+      text-align: center;
+      color: var(--dorado-claro);
+      margin: 12px 0;
+    }
   </style>
 </head>
 <body>
@@ -104,7 +113,7 @@
     </div>
   </section>
 
-  <!-- Pantalla: sala (lobby + juego) -->
+  <!-- Pantalla: sala (lobby + juegos) -->
   <section id="pantalla-sala" class="pantalla" aria-label="Sala">
     <div class="zona-juego zona-sala">
       <p class="texto-secundario" style="text-align:center">Código de la sala</p>
@@ -125,15 +134,26 @@
       <h2 class="seccion-titulo">👥 Jugadores en la sala</h2>
       <ul id="lista-jugadores" class="lista-jugadores"></ul>
 
-      <div class="fila-botones">
-        <button id="btn-empezar" class="btn btn-primario btn-grande oculto" type="button">Empezar: Has sido tú 👉</button>
+      <!-- Lobby: el anfitrión elige juego -->
+      <div id="selector-juegos" class="selector-juegos oculto">
+        <p class="seccion-titulo">🎲 Elige juego, anfitrión</p>
+        <button data-juego="has-sido-tu" class="btn btn-primario btn-grande" type="button">👉 Has sido tú</button>
+        <button data-juego="trivia" class="btn btn-primario btn-grande" type="button">🎯 Trivia Relámpago</button>
+        <button data-juego="yo-nunca" class="btn btn-primario btn-grande" type="button">🤫 Yo Nunca en secreto</button>
+        <button data-juego="impostor" class="btn btn-primario btn-grande" type="button">🕵️ El Impostor</button>
+
+        <p class="seccion-titulo">🔢 Rondas de «Has sido tú»</p>
+        <div class="fila-botones" id="fila-rondas">
+          <button type="button" class="btn btn-secundario" data-rondas="5">5 rondas</button>
+          <button type="button" class="btn btn-primario" data-rondas="10">10 rondas</button>
+          <button type="button" class="btn btn-secundario" data-rondas="15">15 rondas</button>
+        </div>
+        <p class="texto-secundario">Puntuación: el más votado suma +2 y quien votó a la mayoría suma +1. Podio al final 🏆</p>
       </div>
-      <p id="esperando-anfitrion" class="texto-secundario oculto">👑 Esperando al anfitrión… Es la persona que creó la sala; tiene que pulsar «Empezar» en SU pantalla. Si aún no salís los dos en la lista, no os habéis encontrado: revisad que el código sea idéntico.</p>
+
+      <p id="esperando-anfitrion" class="texto-secundario oculto">👑 Esperando al anfitrión… Es quien creó la sala y tiene que elegir juego y pulsar «Empezar» en SU pantalla.</p>
       <div class="fila-botones">
         <button id="btn-asumir-host" class="btn btn-secundario oculto" type="button">👑 Asumir anfitrión</button>
-      </div>
-      <div class="fila-botones">
-        <button id="btn-asumir" class="btn btn-secundario oculto" type="button">Asumir anfitrión</button>
       </div>
 
       <div class="fila-botones">
@@ -141,7 +161,7 @@
       </div>
     </div>
 
-    <!-- Juego: Has sido tú -->
+    <!-- Juego 1: Has sido tú -->
     <div id="zona-juego" class="zona-juego oculto">
       <p class="texto-secundario">Ronda <span id="num-ronda">1</span> · Has sido tú 👉</p>
       <h2 id="pregunta" class="texto-grande"></h2>
@@ -151,25 +171,83 @@
       <p id="mi-voto" class="resultado oculto"></p>
 
       <p id="votos-recibidos" class="texto-secundario oculto"></p>
-      <div class="fila-botones">
-        <button id="btn-revelar-ya" class="btn btn-secundario oculto" type="button">Revelar ya (con los votos que hay)</button>
-      </div>
 
       <div id="panel-revela" class="oculto">
         <p id="resultado-revela" class="resultado"></p>
         <ul id="lista-recuento" class="lista-jugadores"></ul>
         <div id="lista-votos-detalle" class="texto-secundario"></div>
       </div>
-
-      <div class="fila-botones">
-        <button id="btn-siguiente" class="btn btn-primario btn-grande oculto" type="button">Siguiente pregunta</button>
-      </div>
-      <p id="esperando-siguiente" class="resultado oculto">Esperando a que el anfitrión ponga la siguiente pregunta…</p>
     </div>
+
+    <!-- Juego 2: Trivia Relámpago -->
+    <div id="zona-trivia" class="zona-juego oculto">
+      <p class="texto-secundario">Ronda <span id="trivia-ronda">1</span> · 🎯 Trivia Relámpago</p>
+      <h2 id="trivia-pregunta" class="texto-grande"></h2>
+      <div id="trivia-opciones"></div>
+      <p id="trivia-mi" class="resultado oculto"></p>
+      <p id="trivia-estado" class="texto-secundario oculto"></p>
+
+      <div id="trivia-panel" class="oculto">
+        <p id="trivia-correcta" class="resultado"></p>
+        <p id="trivia-explicacion" class="texto-secundario"></p>
+        <p class="seccion-titulo">🏆 Marcador</p>
+        <ul id="trivia-marcador" class="lista-jugadores"></ul>
+      </div>
+    </div>
+
+    <!-- Juego 3: Yo Nunca en secreto -->
+    <div id="zona-yonunca" class="zona-juego oculto">
+      <p class="texto-secundario">Ronda <span id="yn-ronda">1</span> · 🤫 Yo Nunca en secreto</p>
+      <h2 id="yn-frase" class="texto-grande"></h2>
+      <p class="resultado">Responde en secreto: nadie ve tu respuesta hasta que todos hayáis Contestado.</p>
+      <div id="yn-botones" class="fila-botones"></div>
+      <p id="yn-mi" class="resultado oculto"></p>
+      <p id="yn-estado" class="texto-secundario oculto"></p>
+
+      <div id="yn-panel" class="oculto">
+        <p id="yn-hecho" class="resultado"></p>
+        <p id="yn-nunca" class="texto-secundario"></p>
+      </div>
+    </div>
+
+    <!-- Juego 4: El Impostor -->
+    <div id="zona-impostor" class="zona-juego oculto">
+      <p class="texto-secundario">Ronda <span id="imp-ronda">1</span> · 🕵️ El Impostor</p>
+      <div id="imp-fase1">
+        <p id="imp-rol" class="resultado"></p>
+        <p class="texto-secundario">Tu palabra secreta es:</p>
+        <p id="imp-palabra" class="imp-palabra"></p>
+        <p class="texto-secundario">Si tu palabra es la distinta… ¡eres el impostor! Describirla con frases cortas SIN decirla. Cuando todos hablen, vota aquí abajo quién es.</p>
+        <div class="fila-botones">
+          <button id="imp-listo" class="btn btn-primario" type="button">👀 Ya la he visto</button>
+        </div>
+      </div>
+      <div id="imp-voto" class="oculto">
+        <p class="resultado">🕵️ ¿Quién es el impostor? Toca su nombre.</p>
+        <div id="imp-botones"></div>
+        <p id="imp-mi" class="resultado oculto"></p>
+      </div>
+      <p id="imp-estado" class="texto-secundario oculto"></p>
+
+      <div id="imp-panel" class="oculto">
+        <p id="imp-resultado" class="resultado"></p>
+        <p id="imp-palabras" class="texto-secundario"></p>
+        <ul id="imp-recuento" class="lista-jugadores"></ul>
+      </div>
+    </div>
+
+    <!-- Controles del anfitrión durante la partida -->
+    <div class="fila-botones">
+      <button id="btn-revelar-ya" class="btn btn-secundario oculto" type="button">📢 Revelar ya (con las respuestas que hay)</button>
+      <button id="btn-siguiente" class="btn btn-primario btn-grande oculto" type="button">Siguiente ronda ▶️</button>
+      <button id="btn-terminar" class="btn btn-secundario oculto" type="button">🏁 Terminar juego</button>
+    </div>
+    <p id="esperando-siguiente" class="resultado oculto">⏳ Esperando a que el anfitrión lance la siguiente ronda…</p>
   </section>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </main>
+<script src="js/contenido.js"></script>
 <script type="module" src="js/sala.js"></script>
 </body>
 </html>
