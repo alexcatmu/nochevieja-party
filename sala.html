@@ -143,6 +143,9 @@
         <button data-juego="impostor" class="btn btn-primario btn-grande" type="button">🕵️ El Impostor</button>
         <button data-juego="lobo" class="btn btn-primario btn-grande" type="button">🐺 El Lobo (4+ jugadores)</button>
         <button data-juego="vr" class="btn btn-primario btn-grande" type="button">🔥 Verdad o Reto</button>
+        <button data-juego="reflejos" class="btn btn-primario btn-grande" type="button">⚡ Duelo de reflejos</button>
+        <button data-juego="charadas" class="btn btn-primario btn-grande" type="button">🎭 Charadas 2.0</button>
+        <button data-juego="emojis" class="btn btn-primario btn-grande" type="button">🎬 Películas en emojis</button>
 
         <p class="seccion-titulo">🔢 Rondas de «Has sido tú»</p>
         <div class="fila-botones" id="fila-rondas">
@@ -272,6 +275,59 @@
         <button id="vr-saltar" class="btn btn-secundario" type="button">😅 Saltar (bebe)</button>
       </div>
       <p id="vr-estado" class="texto-secundario oculto"></p>
+    </div>
+
+    <!-- Juego 7: Duelo de reflejos -->
+    <div id="zona-reflejos" class="zona-juego oculto">
+      <p class="texto-secundario">⚡ Duelo de reflejos · el primero en tocar gana</p>
+      <div id="reflejos-panel" class="imp-palabra">🟣 Esperando al anfitrión…</div>
+      <p id="reflejos-instruccion" class="resultado">Cuando la pantalla se ponga 🟢 VERDE, ¡toca en cualquier parte de este panel! Si tocas antes, quedas descalificado/a de la ronda.</p>
+      <div id="reflejos-botones" class="fila-botones oculto">
+        <button id="reflejos-btn" class="btn btn-primario btn-grande" type="button">⚡ ¡TOCAR!</button>
+      </div>
+      <p id="reflejos-resultado" class="resultado oculto"></p>
+      <div id="reflejos-host" class="fila-botones oculto">
+        <button id="reflejos-nuevo" class="btn btn-primario btn-grande" type="button">⚡ Nuevo duelo</button>
+      </div>
+      <ul id="reflejos-marcador" class="lista-jugadores"></ul>
+    </div>
+
+    <!-- Juego 8: Charadas 2.0 -->
+    <div id="zona-charadas" class="zona-juego oculto">
+      <p class="texto-secundario">🎭 Charadas 2.0 · el actor no habla</p>
+      <h2 id="charadas-actor" class="texto-grande"></h2>
+      <p id="charadas-carta" class="resultado oculto"></p>
+      <p id="charadas-instruccion" class="resultado"></p>
+      <div id="charadas-opciones"></div>
+      <p id="charadas-estado" class="texto-secundario oculto"></p>
+      <div id="charadas-panel-revela" class="oculto">
+        <p id="charadas-revela" class="resultado"></p>
+        <p id="charadas-detalle" class="texto-secundario"></p>
+      </div>
+      <div id="charadas-host" class="fila-botones oculto">
+        <button id="charadas-siguiente" class="btn btn-primario btn-grande" type="button">🎭 Siguiente actor</button>
+      </div>
+    </div>
+
+    <!-- Juego 9: Películas en emojis -->
+    <div id="zona-emojis" class="zona-juego oculto">
+      <p class="texto-secundario">🎬 Películas en emojis · ronda <span id="emojis-ronda">1</span></p>
+      <p class="imp-palabra" id="emojis-puzzle"></p>
+      <p class="resultado">Escribe qué película, canción o frase es. ¡Se verán todas las respuestas al revelar!</p>
+      <div class="enlace-fila">
+        <input id="emojis-input" class="input-nombre" type="text" maxlength="40" placeholder="Tu respuesta…">
+        <button id="emojis-enviar" class="btn btn-primario" type="button">Enviar</button>
+      </div>
+      <p id="emojis-mi" class="resultado oculto"></p>
+      <p id="emojis-estado" class="texto-secundario oculto"></p>
+      <div id="emojis-panel" class="oculto">
+        <p id="emojis-correcta" class="resultado"></p>
+        <ul id="emojis-respuestas" class="lista-jugadores"></ul>
+      </div>
+      <div id="emojis-host" class="fila-botones oculto">
+        <button id="emojis-revelar" class="btn btn-secundario" type="button">📢 Revelar respuestas</button>
+        <button id="emojis-siguiente" class="btn btn-primario btn-grande" type="button">🎬 Siguiente</button>
+      </div>
     </div>
 
     <!-- Controles del anfitrión durante la partida -->

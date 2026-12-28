@@ -16,7 +16,7 @@
 const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const APP_ID = 'nochevieja-party-sala';
 const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela', 'lobo', 'privado', 'estado'];
-const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor', 'lobo', 'vr'];
+const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor', 'lobo', 'vr', 'reflejos', 'charadas', 'emojis'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦉', '🐙', '🐱', '🐶', '🦄', '🦁', '🐨'];
 
 const PREGUNTAS_HAS = [
@@ -400,6 +400,42 @@ const els = {
   vrHecho: $('vr-hecho'),
   vrSaltar: $('vr-saltar'),
   vrEstado: $('vr-estado'),
+  // duelos de reflejos
+  zonaReflejos: $('zona-reflejos'),
+  reflejosPanel: $('reflejos-panel'),
+  reflejosInstruccion: $('reflejos-instruccion'),
+  reflejosBotones: $('reflejos-botones'),
+  reflejosBtn: $('reflejos-btn'),
+  reflejosResultado: $('reflejos-resultado'),
+  reflejosHost: $('reflejos-host'),
+  reflejosNuevo: $('reflejos-nuevo'),
+  reflejosMarcador: $('reflejos-marcador'),
+  // charadas 2.0
+  zonaCharadas: $('zona-charadas'),
+  charadasActor: $('charadas-actor'),
+  charadasCarta: $('charadas-carta'),
+  charadasInstruccion: $('charadas-instruccion'),
+  charadasOpciones: $('charadas-opciones'),
+  charadasEstado: $('charadas-estado'),
+  charadasPanelRevela: $('charadas-panel-revela'),
+  charadasRevela: $('charadas-revela'),
+  charadasDetalle: $('charadas-detalle'),
+  charadasHost: $('charadas-host'),
+  charadasSiguiente: $('charadas-siguiente'),
+  // películas en emojis
+  zonaEmojis: $('zona-emojis'),
+  emojisRonda: $('emojis-ronda'),
+  emojisPuzzle: $('emojis-puzzle'),
+  emojisInput: $('emojis-input'),
+  emojisEnviar: $('emojis-enviar'),
+  emojisMi: $('emojis-mi'),
+  emojisEstado: $('emojis-estado'),
+  emojisPanel: $('emojis-panel'),
+  emojisCorrecta: $('emojis-correcta'),
+  emojisRespuestas: $('emojis-respuestas'),
+  emojisHost: $('emojis-host'),
+  emojisRevelar: $('emojis-revelar'),
+  emojisSiguiente: $('emojis-siguiente'),
   // controles
   btnRevelarYa: $('btn-revelar-ya'),
   btnSiguiente: $('btn-siguiente'),
@@ -494,10 +530,27 @@ let privadoLobo = '';          // visión del vidente
 let loboHecha = false;         // acción de la fase ya enviada
 // Estado host de El Lobo
 let loboH = null;              // {fase, muertos, roles, matado, rondaL, finTexto}
+// Estados host de reflejos / charadas / emojis
+let hostReflejosH = null;      // {taps: Map, timer}
+let hostCharadasH = null;      // {votos: Map, revelado}
+let hostEmojisH = null;        // {correcta, respuestas: Map}
 // Estado de Verdad o Reto
 let vrTurnoId = null;          // id del jugador en turno
 let vrCarta = null;            // {tipo: 'verdad'|'reto', texto} | null
 let vrNota = null;             // nota del turno anterior (saltos, etc.)
+// Duelos de reflejos
+let refFase = 'espera';        // 'rojo' | 'verde' | 'resultado'
+let refGreenAt = 0;
+let refTimer = null;
+let refHecho = false;
+let refUltimo = null;          // {ganadorId, mejor, resultados:[{nombre,ms,broma}]}
+// Charadas 2.0
+let chActorId = null;
+let chVoto = null;
+let chRevela = null;           // {correcta, aciertos:[], votos:[]}
+// Películas en emojis
+let emEnviado = null;
+let emRevela = null;           // {respuestas:[], correcta}
 
 const respuestasHost = new Map(); // votanteId -> {valor, nombre}
 let esperadosHost = new Set();
@@ -776,6 +829,18 @@ function empezarJuego(juego) {
   } else if (juego === 'vr') {
     base.orden = idsOrdenados();
     base.idx = 0;
+  } else if (juego === 'reflejos') {
+    base.delayMs = 2000 + Math.floor(Math.random() * 4000);
+    hostReflejosH = { taps: new Map(), timer: null };
+  } else if (juego === 'charadas') {
+    base.orden = idsOrdenados();
+    base.idx = 0;
+    base.seed = nuevoIdMensaje();
+    hostCharadasH = { votos: new Map(), revelado: false };
+  } else if (juego === 'emojis') {
+    const item = elegirSinRepetir(bancoEmojis(), 'emojis');
+    base.emojis = item.item.e;
+    hostEmojisH = { correcta: item.item.a, respuestas: new Map() };
   }
 
   ultimoEmpieza = base;
@@ -828,6 +893,18 @@ function aplicarEmpieza(datos) {
   if (juegoActual === 'vr') {
     vrTurnoId = (datos.orden && datos.orden[datos.idx]) || null;
     vrCarta = null;
+  }
+  if (juegoActual === 'reflejos') {
+    programarVerdeReflejos(datos.delayMs);
+    refUltimo = null;
+  }
+  if (juegoActual === 'charadas') {
+    chVoto = null;
+    chRevela = null;
+  }
+  if (juegoActual === 'emojis') {
+    emEnviado = null;
+    emRevela = null;
   }
   if (juegoActual === 'lobo') {
     miRolLobo = rolesLobo(datos.ids, datos.seed, datos.config).get(miId) || 'aldeano';
@@ -1218,6 +1295,328 @@ function renderVr() {
   els.vrEstado.textContent = vrNota || '';
 }
 
+/* ---------------- ⚡ Duelo de reflejos · 🎭 Charadas · 🎬 Emojis ---------------- */
+
+function normTxt(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+}
+
+/* --- reflejos --- */
+
+function programarVerdeReflejos(delayMs) {
+  clearTimeout(refTimer);
+  refFase = 'rojo';
+  refHecho = false;
+  refTimer = setTimeout(() => {
+    refFase = 'verde';
+    refGreenAt = performance.now();
+    renderTodo();
+  }, Math.max(800, Number(delayMs) || 2500));
+}
+
+function tocarReflejos() {
+  if (refHecho) return;
+  refHecho = true;
+  const broma = refFase !== 'verde';
+  const ms = broma ? -1 : Math.round(performance.now() - refGreenAt);
+  enviar('resp', { ronda, juego: 'reflejos', valor: { tipo: 'reflejos', ms, broma }, id: miId, nombre: miNombre });
+  if (soyHost) hostReflejosResp(miId, ms, broma, miNombre);
+  renderTodo();
+}
+
+function hostReflejosResp(id, ms, broma, nombre) {
+  if (!hostReflejosH) return;
+  if (hostReflejosH.taps.has(id)) return;
+  hostReflejosH.taps.set(id, { ms, broma, nombre: nombre || nombreDe(id) });
+  clearTimeout(hostReflejosH.timer);
+  hostReflejosH.timer = setTimeout(() => cerrarDuelo(), 2200);
+}
+
+function cerrarDuelo() {
+  if (!soyHost || !hostReflejosH) return;
+  const resultados = [...hostReflejosH.taps.entries()]
+    .map(([id, t]) => ({ id, ...t }))
+    .sort((a, b) => (a.broma - b.broma) || (a.ms - b.ms));
+  const valido = resultados.find((r) => !r.broma);
+  const ganadorId = valido ? valido.id : null;
+  if (ganadorId) marcador[ganadorId] = (marcador[ganadorId] || 0) + 1;
+  const payload = { juego: 'reflejos', fase: 'resultado', ganadorId, resultados, marcador: { ...marcador } };
+  enviar('estado', payload);
+  aplicarEstadoReflejos(payload);
+}
+
+function aplicarEstadoReflejos(datos) {
+  if (datos.fase === 'rojo') {
+    programarVerdeReflejos(datos.delayMs);
+  } else if (datos.fase === 'resultado') {
+    clearTimeout(refTimer);
+    refFase = 'resultado';
+    refUltimo = { ganadorId: datos.ganadorId, resultados: datos.resultados || [] };
+    if (datos.marcador) marcador = datos.marcador;
+  }
+  renderTodo();
+}
+
+function renderReflejos() {
+  const colores = { espera: '🟣 Esperando…', rojo: '🔴 ¡ESPERA…!', verde: '🟢 ¡YA!' };
+  els.reflejosPanel.textContent = colores[refFase] || colores.espera;
+  const esResultado = refFase === 'resultado';
+  els.reflejosInstruccion.classList.toggle('oculto', esResultado);
+  els.reflejosBotones.classList.toggle('oculto', refFase !== 'verde' || refHecho);
+  if (refFase === 'verde' && refHecho) els.reflejosPanel.textContent = '⏳ Registrando…';
+
+  const lista = (refUltimo && refUltimo.resultados) || [];
+  const texto = esResultado && lista.length
+    ? (refUltimo.ganadorId ? '⚡ ¡Gana ' + nombreDe(refUltimo.ganadorId) + '! (' + lista.find((r) => r.id === refUltimo.ganadorId).ms + ' ms)' : '🚫 Todos los toques fueron en falso. ¡Otra vez!')
+      + ' ' + lista.map((r) => r.nombre + (r.broma ? ' 🚫' : ' ' + r.ms + 'ms')).join(' · ')
+    : '';
+  els.reflejosResultado.classList.toggle('oculto', !texto);
+  els.reflejosResultado.textContent = texto;
+
+  els.reflejosHost.classList.toggle('oculto', !soyHost || fase !== 'votar');
+  els.reflejosMarcador.textContent = '';
+  const entradas = Object.entries(marcador).sort((a, b) => b[1] - a[1]);
+  for (const [id, puntos] of entradas) {
+    const li = document.createElement('li');
+    li.className = 'jugador-item';
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.textContent = emojiDe(id);
+    const nombre = document.createElement('span');
+    nombre.className = 'nombre-jugador';
+    nombre.textContent = nombreDe(id);
+    const badge = document.createElement('span');
+    badge.className = 'insignia-host';
+    badge.textContent = puntos + ' punto' + (puntos === 1 ? '' : 's');
+    li.append(avatar, nombre, badge);
+    els.reflejosMarcador.appendChild(li);
+  }
+}
+
+/* --- charadas --- */
+
+function charadasCartaPara(seed, idx) {
+  const banco = (window.CHARADAS_BANCO && window.CHARADAS_BANCO.length ? window.CHARADAS_BANCO : ['El Rey León']);
+  return banco[hashStr(seed + '#' + idx) % banco.length];
+}
+
+function charadasOpcionesPara(seed, idx) {
+  const banco = (window.CHARADAS_BANCO && window.CHARADAS_BANCO.length ? window.CHARADAS_BANCO : ['El Rey León']);
+  const total = banco.length;
+  const correctaIdx = hashStr(seed + '#' + idx) % total;
+  const set = new Set([correctaIdx]);
+  let k = 1;
+  while (set.size < Math.min(6, total)) {
+    set.add(hashStr(seed + 'op' + idx + 'k' + k) % total);
+    k++;
+  }
+  const opciones = [...set].map((i) => banco[i]);
+  return opciones.sort((a, b) => hashStr(seed + 'sh' + a) - hashStr(seed + 'sh' + b));
+}
+
+function renderCharadas() {
+  const datos = ultimoEmpieza || {};
+  const orden = Array.isArray(datos.orden) ? datos.orden : idsOrdenados();
+  const idx = typeof datos.idx === 'number' ? datos.idx : 0;
+  chActorId = orden[idx % orden.length];
+  const soyActor = chActorId === miId;
+  const carta = charadasCartaPara(datos.seed, idx);
+  const opciones = charadasOpcionesPara(datos.seed, idx);
+
+  els.charadasActor.textContent = '🎭 ¡Actúa ' + nombreDe(chActorId) + '!';
+  els.charadasCarta.classList.toggle('oculto', soyActor);
+  els.charadasCarta.textContent = soyActor ? '' : '👉 «' + carta + '» (no se lo digas, ¡solo actúa!)';
+  els.charadasInstruccion.textContent = soyActor
+    ? 'Representa tu tarjeta sin hablar ni hacer sonidos. Los demás adivinan tocando en su móvil.'
+    : (chRevela ? 'Ronda resuelta.' : 'Mira cómo actúa y toca la opción correcta en tu móvil.');
+
+  els.charadasOpciones.textContent = '';
+  if (!soyActor && !chRevela) {
+    for (const opcion of opciones) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opcion-btn' + (chVoto === opcion ? ' elegida' : '');
+      btn.textContent = opcion;
+      btn.disabled = Boolean(chVoto);
+      btn.addEventListener('click', () => {
+        chVoto = opcion;
+        enviar('resp', { ronda, juego: 'charadas', valor: { tipo: 'charada', eleccion: opcion }, id: miId, nombre: miNombre });
+        if (soyHost) hostCharadasResp(miId, opcion, miNombre);
+        renderTodo();
+      });
+      els.charadasOpciones.appendChild(btn);
+    }
+  }
+
+  const votosHostCuenta = soyHost ? [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'charada').length : 0;
+  const votantes = orden.filter((id) => id !== chActorId && !loboMuertosHack()).length;
+  els.charadasEstado.classList.toggle('oculto', !soyHost || Boolean(chRevela));
+  if (soyHost) els.charadasEstado.textContent = 'Adivinanzas recibidas: ' + votosHostCuenta + ' / ' + votantes;
+
+  els.charadasPanelRevela.classList.toggle('oculto', !chRevela);
+  if (chRevela) {
+    const aciertos = chRevela.aciertos || [];
+    els.charadasRevela.textContent = aciertos.length
+      ? '🎉 ¡Adivinado! ' + aciertos.map((a) => nombreDe(a)).join(', ') + ' +1 · ' + nombreDe(chActorId) + ' +2'
+      : '😅 Nadie acertó. Era «' + chRevela.correcta + '»';
+    els.charadasDetalle.textContent = 'Votos: ' + (chRevela.votos || []).map((v) => v.nombre + ' → ' + (v.acierta ? '✅' : '❌ ' + v.texto)).join(' · ');
+  }
+
+  els.charadasHost.classList.toggle('oculto', !soyHost);
+  els.charadasSiguiente.textContent = chRevela ? '🎭 Siguiente actor' : '📢 Revelar';
+}
+
+function loboMuertosHack() { return false; }
+
+function hostCharadasResp(id, eleccion, nombre) {
+  if (!hostCharadasH) return;
+  hostCharadasH.votos.set(id, { texto: eleccion, nombre: nombre || nombreDe(id) });
+  const orden = (ultimoEmpieza && ultimoEmpieza.orden) || idsOrdenados();
+  const idx = typeof ultimoEmpieza.idx === 'number' ? ultimoEmpieza.idx : 0;
+  const actor = orden[idx % orden.length];
+  const esperados = orden.filter((pid) => pid !== actor);
+  const todos = esperados.length > 0 && esperados.every((pid) => hostCharadasH.votos.has(pid));
+  if (todos) revelarCharadas();
+}
+
+function revelarCharadas() {
+  if (!soyHost || !hostCharadasH) return;
+  const datos = ultimoEmpieza || {};
+  const orden = Array.isArray(datos.orden) ? datos.orden : idsOrdenados();
+  const idx = typeof datos.idx === 'number' ? datos.idx : 0;
+  const actor = orden[idx % orden.length];
+  const correcta = charadasCartaPara(datos.seed, idx);
+  const votos = [...hostCharadasH.votos.entries()].map(([id, v]) => ({
+    id, nombre: v.nombre || nombreDe(id), texto: v.texto,
+    acierta: normTxt(v.texto) === normTxt(correcta)
+  }));
+  const aciertos = votos.filter((v) => v.acierta).map((v) => v.id);
+  if (aciertos.length) {
+    marcador[actor] = (marcador[actor] || 0) + 2;
+    for (const a of aciertos) marcador[a] = (marcador[a] || 0) + 1;
+  }
+  hostCharadasH.revelado = true;
+  const payload = { juego: 'charadas', fase: 'revela', correcta, aciertos, votos, marcador: { ...marcador } };
+  enviar('estado', payload);
+  aplicarEstadoCharadas(payload);
+}
+
+function aplicarEstadoCharadas(datos) {
+  if (datos.fase === 'revela') {
+    chRevela = { correcta: datos.correcta, aciertos: datos.aciertos || [], votos: datos.votos || [] };
+    if (datos.marcador) marcador = datos.marcador;
+  }
+  renderTodo();
+}
+
+function siguienteCharadas() {
+  if (!soyHost || !hostCharadasH) return;
+  if (!hostCharadasH.revelado) { revelarCharadas(); return; }
+  const datos = ultimoEmpieza || {};
+  const orden = Array.isArray(datos.orden) ? datos.orden : idsOrdenados();
+  const idx = ((typeof datos.idx === 'number' ? datos.idx : 0) + 1) % orden.length;
+  ultimoEmpieza.idx = idx;
+  const payload = { juego: 'charadas', orden, idx, seed: datos.seed };
+  hostCharadasH = { votos: new Map(), revelado: false };
+  chVoto = null; chRevela = null;
+  enviar('estado', payload);
+  aplicarEstadoCharadas(payload);
+}
+
+/* --- películas en emojis --- */
+
+function renderEmojis() {
+  const datos = ultimoEmpieza || {};
+  els.emojisRonda.textContent = String(ronda);
+  els.emojisPuzzle.textContent = datos.emojis || '';
+  const esRevela = Boolean(emRevela);
+  els.emojisMi.classList.toggle('oculto', !emEnviado || esRevela);
+  els.emojisMi.textContent = emEnviado ? '✅ Enviaste: ' + emEnviado : '';
+  els.emojisInput.disabled = Boolean(emEnviado) || esRevela;
+  els.emojisEnviar.disabled = Boolean(emEnviado) || esRevela;
+  els.emojisPanel.classList.toggle('oculto', !esRevela);
+  if (esRevela) {
+    els.emojisCorrecta.textContent = '✅ La respuesta era: ' + emRevela.correcta + (emRevela.acierta ? ' · ¡Acertaste! +1' : '');
+    els.emojisRespuestas.textContent = '';
+    for (const r of emRevela.respuestas || []) {
+      const li = document.createElement('li');
+      li.className = 'jugador-item' + (r.acierta ? ' recuento-item ganador' : '');
+      const avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.textContent = emojiDe(r.id);
+      const nombre = document.createElement('span');
+      nombre.className = 'nombre-jugador';
+      nombre.textContent = r.nombre;
+      const badge = document.createElement('span');
+      badge.className = 'insignia-host';
+      badge.textContent = (r.acierta ? '✅ ' : '❌ ') + r.texto;
+      li.append(avatar, nombre, badge);
+      els.emojisRespuestas.appendChild(li);
+    }
+  }
+  els.emojisHost.classList.toggle('oculto', !soyHost);
+  els.emojisRevelar.classList.toggle('oculto', esRevela);
+  els.emojisSiguiente.classList.toggle('oculto', !esRevela);
+  if (soyHost) {
+    const contestadas = [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'emoji-respuesta').length;
+    els.emojisEstado.classList.toggle('oculto', esRevela);
+    if (!esRevela) els.emojisEstado.textContent = 'Respuestas recibidas: ' + contestadas + ' / ' + jugadores.size;
+  }
+}
+
+function enviarEmojis() {
+  if (emEnviado || emRevela) return;
+  const texto = String(els.emojisInput.value || '').trim().slice(0, 60);
+  if (!texto) return;
+  emEnviado = texto;
+  enviar('resp', { ronda, juego: 'emojis', valor: { tipo: 'emoji-respuesta', texto }, id: miId, nombre: miNombre });
+  if (soyHost) hostEmojisResp(miId, texto, miNombre);
+  renderTodo();
+}
+
+function hostEmojisResp(id, texto, nombre) {
+  if (!hostEmojisH) return;
+  hostEmojisH.respuestas.set(id, { texto, nombre: nombre || nombreDe(id) });
+  if (hostEmojisH.respuestas.size >= jugadores.size) revelarEmojis();
+}
+
+function revelarEmojis() {
+  if (!soyHost || !hostEmojisH) return;
+  const correcta = hostEmojisH.correcta;
+  const respuestas = [...hostEmojisH.respuestas.entries()].map(([id, r]) => {
+    const n = normTxt(r.texto), c = normTxt(correcta);
+    const acierta = n.includes(c) || c.includes(n);
+    if (acierta) marcador[id] = (marcador[id] || 0) + 1;
+    return { id, nombre: r.nombre || nombreDe(id), texto: r.texto, acierta };
+  });
+  const payload = { juego: 'emojis', fase: 'revela', correcta, respuestas, marcador: { ...marcador } };
+  enviar('estado', payload);
+  aplicarEstadoEmojis(payload);
+}
+
+function aplicarEstadoEmojis(datos) {
+  if (datos.fase === 'revela') {
+    emRevela = { respuestas: datos.respuestas || [], correcta: datos.correcta };
+    if (datos.marcador) marcador = datos.marcador;
+  }
+  renderTodo();
+}
+
+function siguienteEmojis() {
+  if (!soyHost) return;
+  const nuevaRonda = ronda + 1;
+  const item = elegirSinRepetir(bancoEmojis(), 'emojis');
+  const base = { juego: 'emojis', ronda: nuevaRonda, partida: (ultimoEmpieza && ultimoEmpieza.partida), emojis: item.item.e };
+  hostEmojisH = { correcta: item.item.a, respuestas: new Map() };
+  ultimoEmpieza = base;
+  enviar('empieza', base);
+  aplicarEmpieza(base);
+}
+
+function bancoEmojis() {
+  return (window.EMOJIS_BANCO && window.EMOJIS_BANCO.length) ? window.EMOJIS_BANCO : [{ e: '🚢🧊💔', a: 'Titanic' }];
+}
+
 /* ---------------- Render ---------------- */
 
 function crearItemJugador(jugador, extra) {
@@ -1603,6 +2002,9 @@ function renderJuego() {
   els.zonaImpostor.classList.toggle('oculto', !enJuego || juegoActual !== 'impostor');
   els.zonaLobo.classList.toggle('oculto', !enJuego || juegoActual !== 'lobo');
   els.zonaVr.classList.toggle('oculto', !enJuego || juegoActual !== 'vr');
+  els.zonaReflejos.classList.toggle('oculto', !enJuego || juegoActual !== 'reflejos');
+  els.zonaCharadas.classList.toggle('oculto', !enJuego || juegoActual !== 'charadas');
+  els.zonaEmojis.classList.toggle('oculto', !enJuego || juegoActual !== 'emojis');
 
   // Controles comunes
   const esHostJuego = soyHost && enJuego;
@@ -1616,12 +2018,15 @@ function renderJuego() {
   if (esHostJuego && esFinalHas && fase === 'revelado') els.btnTerminar.textContent = '🏁 Ver podio y volver a juegos';
   else els.btnTerminar.textContent = '🏁 Terminar juego';
   els.esperandoSiguiente.classList.toggle('oculto', !(enJuego && !soyHost && fase === 'revelado' && !esFinalHas));
-  if (!esHostJuego || juegoActual === 'lobo' || juegoActual === 'vr') els.btnRevelarYa.classList.add('oculto');
+  if (!esHostJuego || ['lobo', 'vr', 'reflejos', 'charadas', 'emojis'].includes(juegoActual)) els.btnRevelarYa.classList.add('oculto');
 
   if (!enJuego) return;
 
   if (juegoActual === 'lobo') { renderLobo(); return; }
   if (juegoActual === 'vr') { renderVr(); return; }
+  if (juegoActual === 'reflejos') { renderReflejos(); return; }
+  if (juegoActual === 'charadas') { renderCharadas(); return; }
+  if (juegoActual === 'emojis') { renderEmojis(); return; }
 
   if (juegoActual === 'has-sido-tu') {
     fase === 'votar' ? renderHasVotar() : renderHasRevela();
@@ -1752,6 +2157,20 @@ els.vrVerdad.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'e
 els.vrReto.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'elegir', eleccion: 'reto' }));
 els.vrHecho.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'cerrar', salto: false }));
 els.vrSaltar.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'cerrar', salto: true }));
+els.reflejosBtn.addEventListener('click', tocarReflejos);
+els.reflejosNuevo.addEventListener('click', () => {
+  if (!soyHost) return;
+  const base = { juego: 'reflejos', ronda: ronda + 1, partida: (ultimoEmpieza && ultimoEmpieza.partida), delayMs: 2000 + Math.floor(Math.random() * 4000) };
+  hostReflejosH = { taps: new Map(), timer: null };
+  ultimoEmpieza = base;
+  enviar('empieza', base);
+  aplicarEmpieza(base);
+});
+els.charadasSiguiente.addEventListener('click', siguienteCharadas);
+els.emojisEnviar.addEventListener('click', enviarEmojis);
+els.emojisInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarEmojis(); } });
+els.emojisRevelar.addEventListener('click', revelarEmojis);
+els.emojisSiguiente.addEventListener('click', siguienteEmojis);
 els.btnTerminar.addEventListener('click', () => {
   if (!soyHost) return;
   const payload = { juego: 'lobby', ronda: ronda + 1 };
@@ -1826,11 +2245,18 @@ function manejarAccion(accion, payload, meta) {
       renderTodo();
       if (juegoActual === 'lobo') hostLoboResp(votanteId, payload.valor, payload.nombre);
       else if (juegoActual === 'vr') hostVrResp(votanteId, payload.valor, payload.nombre);
+      else if (juegoActual === 'reflejos') hostReflejosResp(votanteId, payload.valor.ms, payload.valor.broma, payload.nombre);
+      else if (juegoActual === 'charadas') hostCharadasResp(votanteId, payload.valor.eleccion, payload.nombre);
+      else if (juegoActual === 'emojis') hostEmojisResp(votanteId, payload.valor.texto, payload.nombre);
       else comprobarTodasLasRespuestas();
       break;
     }
     case 'estado': {
-      if (payload.juego === 'vr' && !soyHost) aplicarEstadoVr(payload);
+      if (soyHost) return;
+      if (payload.juego === 'vr') aplicarEstadoVr(payload);
+      else if (payload.juego === 'reflejos') aplicarEstadoReflejos(payload);
+      else if (payload.juego === 'charadas') aplicarEstadoCharadas(payload);
+      else if (payload.juego === 'emojis') aplicarEstadoEmojis(payload);
       break;
     }
     case 'lobo': {

@@ -205,3 +205,59 @@ window.RETO_EXTRA = [
   "Cuenta tu mejor imitación de 'ya voy llegando'.",
   "Haz tu imitación de un gato pidiendo comida y de un perro respondiendo."
 ];
+
+/* 🎭 Charadas: títulos que el actor representa sin hablar */
+window.CHARADAS_BANCO = [
+  "Titanic", "El Rey León", "Frozen", "Jurassic Park", "Piratas del Caribe",
+  "Harry Potter", "Los Simpson", "La Casa de Papel", "Ghostbusters", "King Kong",
+  "Shrek", "Toy Story", "Buscando a Nemo", "Star Wars", "El Padrino",
+  "Matrix", "Rocky", "Karate Kid", "Grease", "La La Land",
+  "Stranger Things", "Juego de Tronos", "El Señor de los Anillos", "Coco", "Moana",
+  "E.T., el extraterrestre", "Hook", "La Máscara", "El Grinch", "Home Alone (Solo en casa)",
+  "Despacito", "La Macarena", "Aserejé", "Bohemian Rhapsody", "El baile de la ranita",
+  "Gangnam Style", "El Chiki Chiki", "Livin' on a Prayer", "Paquito el Chocolatero", "La Bamba"
+];
+
+/* 🎬 Películas/canciones/frases en emojis (respuesta normalizada sin tildes) */
+window.EMOJIS_BANCO = [
+  { e: "🐺🌕🩸😨", a: "El Lobo" },
+  { e: "🚢🧊💔🥶", a: "Titanic" },
+  { e: "🕷️🕸️🧑📏", a: "Spider-Man" },
+  { e: "🦁👑🌅🐾", a: "El Rey León" },
+  { e: "❄️🏰👭⛄🎶", a: "Frozen" },
+  { e: "🦖🏝️🚧🚙", a: "Jurassic Park" },
+  { e: "👻🚫🧹🏭", a: "Los Cazafantasmas" },
+  { e: "👽📞🚲🌙", a: "E.T." },
+  { e: "🤖📦🌱🚀", a: "Wall-E" },
+  { e: "🃏🤡💥🦇", a: "Joker" },
+  { e: "🧙‍♂️💍🌋👣", a: "El Señor de los Anillos" },
+  { e: "🐀👨‍🍳🍲👑", a: "Ratatouille" },
+  { e: "🪀👦🐉⚔️", a: "La Leyenda de Haku" },
+  { e: "🚗🏁🏎️💬", a: "Cars" },
+  { e: "🧟🧟‍♀️🏃🧠", a: "The Walking Dead" },
+  { e: "🎩🐝🌹😂", a: "La Máscara" },
+  { e: "🎅🟢❌🐶", a: "El Grinch" },
+  { e: "🏠🎄🔫🥊", a: "Solo en Casa" },
+  { e: "☎️🧛🦇🩸", a: "Drácula" },
+  { e: "🚀🌌👨‍🚀🌱", a: "Interstellar" },
+  { e: "🌊⛵👨‍👧🌊", a: "La vida de Pi" },
+  { e: "🌪️🏠👟🧙", a: "El Mago de Oz" },
+  { e: "🥊🔔🥩🏃", a: "Rocky" },
+  { e: "👩🔴💃🕺", a: "La La Land" },
+  { e: "🎵🌧️💜🎹", a: "Purple Rain" },
+  { e: "🕺🇰🇷🏙️🐴", a: "Gangnam Style" },
+  { e: "💃🇪🇸🔥🙌", a: "La Macarena" },
+  { e: "🤏👈👉🤸", a: "Aserejé" },
+  { e: "🍇🔔🕛🥂", a: "Las 12 uvas" },
+  { e: "👟🏃‍♂️🍫📮", a: "Forrest Gump" },
+  { e: "🧛🦇🩸🎥", a: "Nosferatu" },
+  { e: "🤠🚂🤠🤠", a: "El Bueno, el Feo y el Malo" },
+  { e: "🍰🇫🇷🐀❤️", a: "Remy" },
+  { e: "🎪👨‍👧❤️🎪", a: "El Circo de los Horrores" },
+  { e: "🎭💔⚔️⚰️", a: "Romeo y Julieta" },
+  { e: "🧜‍♀️🎵🧹🦀", a: "La Sirenita" },
+  { e: "🦈🌊🏖️🩸", a: "Tiburón" },
+  { e: "🚕🤡💨💨", a: "Crazy Taxi" },
+  { e: "🌲🏠🍬😈", a: "Hansel y Gretel" },
+  { e: "👑🗼🤺🎭", a: "El Fantasma de la Ópera" }
+];
