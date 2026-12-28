@@ -15,8 +15,8 @@
 
 const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const APP_ID = 'nochevieja-party-sala';
-const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela', 'lobo', 'privado'];
-const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor', 'lobo', 'party'];
+const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela', 'lobo', 'privado', 'estado'];
+const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor', 'lobo', 'vr'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦉', '🐙', '🐱', '🐶', '🦄', '🦁', '🐨'];
 
 const PREGUNTAS_HAS = [
@@ -163,18 +163,7 @@ const PAREJAS_IMPOSTOR = [
   ['Foto Polaroid', 'Selfie']
 ];
 
-// 🎉 Party Cacahuetes: cada color escribe su propia suerte.
-const PARTY_COLORES = [
-  { color: '🟥 Rojo', accion: 'shot' },
-  { color: '🟩 Verde', accion: 'reto' },
-  { color: '🟨 Amarillo', accion: 'verdad' },
-  { color: '🟦 Azul', accion: 'elige' },
-  { color: '🟪 Morado', accion: 'todos' },
-  { color: '🟧 Naranja', accion: 'intercambio' }
-];
-
-const PARTY_FALLBACK_RETO = ['Imita a otro jugador hasta que alguien lo adivine.', 'Baila 10 segundos sin música.', 'Habla 20 segundos sin decir «e» ni «a».'];
-const PARTY_FALLBACK_VERDAD = ['¿Cuál ha sido tu peor regalo de Navidad?', '¿Qué canción das a todo volumen en el coche?'];
+// 🎉 Party Cacahuetes retirado por decisión del grupo; lo sustituye 🔥 Verdad o Reto.
 
 // Trivia de la sala: temas variados (ciencia, cine, música, deporte, mundo…).
 // Formato {pregunta, opciones[4], correcta (índice), explicacion}.
@@ -399,10 +388,18 @@ const els = {
   loboBtnFase: $('lobo-btn-fase'),
   loboFin: $('lobo-fin'),
   loboFinTexto: $('lobo-fin-texto'),
-  // party cacahuetes
-  zonaParty: $('zona-party'),
-  partyBtn: $('party-btn'),
-  partyResultado: $('party-resultado'),
+  // verdad o reto
+  zonaVr: $('zona-vr'),
+  vrTurno: $('vr-turno'),
+  vrInstruccion: $('vr-instruccion'),
+  vrElegir: $('vr-elegir'),
+  vrVerdad: $('vr-verdad'),
+  vrReto: $('vr-reto'),
+  vrCarta: $('vr-carta'),
+  vrJugadorBotones: $('vr-jugador-botones'),
+  vrHecho: $('vr-hecho'),
+  vrSaltar: $('vr-saltar'),
+  vrEstado: $('vr-estado'),
   // controles
   btnRevelarYa: $('btn-revelar-ya'),
   btnSiguiente: $('btn-siguiente'),
@@ -497,6 +494,10 @@ let privadoLobo = '';          // visión del vidente
 let loboHecha = false;         // acción de la fase ya enviada
 // Estado host de El Lobo
 let loboH = null;              // {fase, muertos, roles, matado, rondaL, finTexto}
+// Estado de Verdad o Reto
+let vrTurnoId = null;          // id del jugador en turno
+let vrCarta = null;            // {tipo: 'verdad'|'reto', texto} | null
+let vrNota = null;             // nota del turno anterior (saltos, etc.)
 
 const respuestasHost = new Map(); // votanteId -> {valor, nombre}
 let esperadosHost = new Set();
@@ -513,14 +514,35 @@ let estadoTrystero = 'cargando';
 /* ---------------- Bancos de contenido ---------------- */
 
 function bancoTrivia() {
+  const extra = (window.TRIVIA_BANCO || []).map((t) => ({
+    pregunta: t[0], opciones: t[1], correcta: t[2], explicacion: ''
+  }));
   const c = (window.CONTENIDO && window.CONTENIDO.trivia) || [];
-  return TRIVIA_SALA.concat(c.length ? c : FALLBACK_TRIVIA);
+  return TRIVIA_SALA.concat(extra, c.length ? c : FALLBACK_TRIVIA);
 }
 
 function bancoYonunca() {
   const c = (window.CONTENIDO && window.CONTENIDO.yoNunca) || [];
   const textos = c.map((item) => (typeof item === 'string' ? item : item.texto)).filter(Boolean);
-  return YN_SALA.concat(textos.length ? textos : FALLBACK_YN);
+  return YN_SALA.concat(window.YN_BANCO || [], textos.length ? textos : FALLBACK_YN);
+}
+
+function bancoHas() {
+  return PREGUNTAS_HAS.concat(window.HAS_BANCO || []);
+}
+
+function bancoParejas() {
+  return PAREJAS_IMPOSTOR.concat(window.PAREJAS_BANCO || []);
+}
+
+function bancoVrVerdad() {
+  const c = (window.CONTENIDO && window.CONTENIDO.verdad) || [];
+  return (window.VERDAD_EXTRA || []).concat(c);
+}
+
+function bancoVrReto() {
+  const c = (window.CONTENIDO && window.CONTENIDO.reto) || [];
+  return (window.RETO_EXTRA || []).concat(c);
 }
 
 function elegirSinRepetir(banco, clave) {
@@ -727,7 +749,7 @@ function empezarJuego(juego) {
     : ultimoEmpieza.partida;
 
   if (juego === 'has-sido-tu') {
-    base.pregunta = elegirSinRepetir(PREGUNTAS_HAS, 'has').item;
+    base.pregunta = elegirSinRepetir(bancoHas(), 'has').item;
     base.rondasTotales = rondasTotales;
   } else if (juego === 'trivia') {
     const t = elegirSinRepetir(bancoTrivia(), 'trivia').item;
@@ -738,7 +760,7 @@ function empezarJuego(juego) {
   } else if (juego === 'yo-nunca') {
     base.frase = elegirSinRepetir(bancoYonunca(), 'yonunca').item;
   } else if (juego === 'impostor') {
-    const pareja = elegirSinRepetir(PAREJAS_IMPOSTOR, 'imp').item;
+    const pareja = elegirSinRepetir(bancoParejas(), 'imp').item;
     base.seed = nuevoIdMensaje();
     base.ids = idsOrdenados();
     base.pareja = pareja;
@@ -751,8 +773,9 @@ function empezarJuego(juego) {
     base.seed = nuevoIdMensaje();
     base.ids = idsLobo;
     base.config = configLobo(idsLobo.length);
-  } else if (juego === 'party') {
-    base.modo = 'cacahuetes';
+  } else if (juego === 'vr') {
+    base.orden = idsOrdenados();
+    base.idx = 0;
   }
 
   ultimoEmpieza = base;
@@ -793,12 +816,19 @@ function aplicarEmpieza(datos) {
   juegoActual = datos.juego;
   ronda = datos.ronda;
   ultimoEmpieza = datos;
-  try { sessionStorage.setItem('nv-sala-partida', datos.partida || ''); } catch (e) {}
+  try {
+    sessionStorage.setItem('nv-sala-partida', datos.partida || '');
+    sessionStorage.setItem('nv-sala-ronda', String(datos.ronda || 0));
+  } catch (e) {}
   if (datos.ronda === 1) marcador = {};
   if (typeof datos.rondasTotales === 'number') rondasTotales = datos.rondasTotales;
   correctaHost = juegoActual === 'trivia' && typeof datos.correctaIdx === 'number'
     ? { idx: datos.correctaIdx, explicacion: datos.explicacion || '' }
     : null;
+  if (juegoActual === 'vr') {
+    vrTurnoId = (datos.orden && datos.orden[datos.idx]) || null;
+    vrCarta = null;
+  }
   if (juegoActual === 'lobo') {
     miRolLobo = rolesLobo(datos.ids, datos.seed, datos.config).get(miId) || 'aldeano';
     vivoLobo = true;
@@ -839,6 +869,7 @@ function aplicarLobby() {
   ultimoEmpieza = null;
   revelaActual = null;
   miRespuesta = null;
+  try { sessionStorage.setItem('nv-sala-partida', ''); } catch (e) {}
   if (soyHost) { respuestasHost.clear(); marcador = {}; }
   renderTodo();
 }
@@ -1111,57 +1142,80 @@ function renderListaLobo(titulo, ids, alPulsar) {
   return cont;
 }
 
-/* ---------------- 🎉 Party Cacahuetes ---------------- */
+/* ---------------- 🔥 Verdad o Reto ---------------- */
 
-function partyCoger() {
-  const eleccion = PARTY_COLORES[Math.floor(Math.random() * PARTY_COLORES.length)];
-  const cont = els.partyResultado;
-  cont.textContent = '';
+function enviarVrResp(valor) {
+  enviar('resp', { ronda, juego: 'vr', valor, id: miId, nombre: miNombre });
+  if (soyHost) hostVrResp(miId, valor, miNombre);
+  renderTodo();
+}
 
-  const colorEl = document.createElement('p');
-  colorEl.className = 'imp-palabra';
-  colorEl.textContent = eleccion.color;
-  cont.appendChild(colorEl);
+function hostVrResp(id, valor, nombre) {
+  if (!valor || valor.tipo !== 'vr') return;
+  if (valor.paso === 'elegir') {
+    if (vrTurnoId !== id || vrCarta) return;
+    const esVerdad = valor.eleccion === 'verdad';
+    const banco = esVerdad ? bancoVrVerdad() : bancoVrReto();
+    const elegida = elegirSinRepetir(banco, 'vr-' + (esVerdad ? 'verdad' : 'reto'));
+    vrCarta = { tipo: esVerdad ? 'verdad' : 'reto', texto: elegida ? elegida.item : (esVerdad ? 'Cuenta algo curioso de ti.' : 'Imita a otro jugador.') };
+    const payload = { juego: 'vr', turnoId: vrTurnoId, carta: vrCarta };
+    enviar('estado', payload);
+    aplicarEstadoVr(payload);
+  } else if (valor.paso === 'cerrar') {
+    if (vrTurnoId !== id) return;
+    avanzarTurnoVr(valor.salto ? '😅 Se ha saltado la carta (bebe).' : null);
+  }
+}
 
-  const accionEl = document.createElement('p');
-  accionEl.className = 'resultado';
-  const contenido = (window.CONTENIDO || {});
-  const retos = (contenido.reto && contenido.reto.length ? contenido.reto : PARTY_FALLBACK_RETO);
-  const verdades = (contenido.verdad && contenido.verdad.length ? contenido.verdad : PARTY_FALLBACK_VERDAD);
-  const azarTxt = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function avanzarTurnoVr(nota) {
+  if (!soyHost) return;
+  const datos = ultimoEmpieza || {};
+  const orden = Array.isArray(datos.orden) ? datos.orden : [];
+  if (!orden.length) return;
+  let idx = (typeof datos.idx === 'number' ? datos.idx : 0) + 1;
+  if (idx >= orden.length) idx = 0;
+  ultimoEmpieza.idx = idx;
+  const payload = { juego: 'vr', orden, idx, turnoId: orden[idx], carta: null, nota: nota || null };
+  enviar('estado', payload);
+  aplicarEstadoVr(payload);
+}
 
-  if (eleccion.accion === 'shot') accionEl.textContent = '🥃 ¡Bebe un shot! (o un trago largo)';
-  else if (eleccion.accion === 'reto') accionEl.textContent = '🎭 Reto: ' + azarTxt(retos);
-  else if (eleccion.accion === 'verdad') accionEl.textContent = '❓ Verdad: ' + azarTxt(verdades);
-  else if (eleccion.accion === 'elige') accionEl.textContent = '👉 Elige quién bebe contigo:';
-  else if (eleccion.accion === 'todos') accionEl.textContent = '🍻 ¡Bebéis todos! ¡Brindis!';
-  else accionEl.textContent = '↔️ ¡Cambio de sitios! ¡Corred!';
-  cont.appendChild(accionEl);
+function aplicarEstadoVr(datos) {
+  if (datos.carta !== undefined) vrCarta = datos.carta;
+  if (datos.turnoId) vrTurnoId = datos.turnoId;
+  if (datos.orden && typeof datos.idx === 'number' && ultimoEmpieza) {
+    ultimoEmpieza.orden = datos.orden;
+    ultimoEmpieza.idx = datos.idx;
+  }
+  vrNota = datos.nota || null;
+  renderTodo();
+}
 
-  if (eleccion.accion === 'elige') {
-    const lista = [...jugadores.values()].filter((j) => j.id !== miId);
-    lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).forEach((j) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'opcion-btn';
-      btn.textContent = j.emoji + ' ' + j.nombre;
-      btn.addEventListener('click', () => {
-        const elegido = document.createElement('p');
-        elegido.className = 'resultado';
-        elegido.textContent = '🥃 ¡A beber, ' + j.nombre + '! 🍻';
-        cont.appendChild(elegido);
-        mostrarToast('🥃 ¡A beber, ' + j.nombre + '!');
-      });
-      cont.appendChild(btn);
-    });
+function renderVr() {
+  const esMiTurno = vrTurnoId === miId;
+  els.vrTurno.textContent = esMiTurno ? '🎤 ¡Es tu turno!' : '🎤 Turno de: ' + nombreDe(vrTurnoId);
+
+  if (!vrCarta) {
+    els.vrInstruccion.textContent = esMiTurno
+      ? 'Elige: ¿prefieres una pregunta incómoda o un reto delante de todos?'
+      : 'Esperando a que ' + nombreDe(vrTurnoId) + ' elija Verdad o Reto…';
+    els.vrElegir.classList.toggle('oculto', !esMiTurno);
+    els.vrCarta.classList.add('oculto');
+    els.vrCarta.textContent = '';
+    els.vrJugadorBotones.classList.add('oculto');
+    els.vrEstado.classList.add('oculto');
+    return;
   }
 
-  const otra = document.createElement('button');
-  otra.type = 'button';
-  otra.className = 'btn btn-secundario';
-  otra.textContent = '🎨 Otro cacahuete';
-  otra.addEventListener('click', partyCoger);
-  cont.appendChild(otra);
+  els.vrInstruccion.textContent = vrCarta.tipo === 'verdad'
+    ? '❓ VERDAD para ' + nombreDe(vrTurnoId) + ' (responde hablando, aquí no se escribe):'
+    : '🎭 RETO para ' + nombreDe(vrTurnoId) + ' (hazlo delante de todos):';
+  els.vrCarta.textContent = vrCarta.texto;
+  els.vrCarta.classList.remove('oculto');
+  els.vrElegir.classList.add('oculto');
+  els.vrJugadorBotones.classList.toggle('oculto', !esMiTurno);
+  els.vrEstado.classList.toggle('oculto', !vrNota);
+  els.vrEstado.textContent = vrNota || '';
 }
 
 /* ---------------- Render ---------------- */
@@ -1548,7 +1602,7 @@ function renderJuego() {
   els.zonaYonunca.classList.toggle('oculto', !enJuego || juegoActual !== 'yo-nunca');
   els.zonaImpostor.classList.toggle('oculto', !enJuego || juegoActual !== 'impostor');
   els.zonaLobo.classList.toggle('oculto', !enJuego || juegoActual !== 'lobo');
-  els.zonaParty.classList.toggle('oculto', !enJuego || juegoActual !== 'party');
+  els.zonaVr.classList.toggle('oculto', !enJuego || juegoActual !== 'vr');
 
   // Controles comunes
   const esHostJuego = soyHost && enJuego;
@@ -1562,12 +1616,12 @@ function renderJuego() {
   if (esHostJuego && esFinalHas && fase === 'revelado') els.btnTerminar.textContent = '🏁 Ver podio y volver a juegos';
   else els.btnTerminar.textContent = '🏁 Terminar juego';
   els.esperandoSiguiente.classList.toggle('oculto', !(enJuego && !soyHost && fase === 'revelado' && !esFinalHas));
-  if (!esHostJuego || juegoActual === 'lobo' || juegoActual === 'party') els.btnRevelarYa.classList.add('oculto');
+  if (!esHostJuego || juegoActual === 'lobo' || juegoActual === 'vr') els.btnRevelarYa.classList.add('oculto');
 
   if (!enJuego) return;
 
   if (juegoActual === 'lobo') { renderLobo(); return; }
-  if (juegoActual === 'party') return; // cada uno coge sus cacahuetes cuando quiere
+  if (juegoActual === 'vr') { renderVr(); return; }
 
   if (juegoActual === 'has-sido-tu') {
     fase === 'votar' ? renderHasVotar() : renderHasRevela();
@@ -1694,7 +1748,10 @@ els.btnSiguiente.addEventListener('click', () => {
   if (soyHost && juegoActual) empezarJuego(juegoActual); // siguiente ronda del MISMO juego
 });
 els.loboBtnFase.addEventListener('click', hostLoboFase);
-els.partyBtn.addEventListener('click', partyCoger);
+els.vrVerdad.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'elegir', eleccion: 'verdad' }));
+els.vrReto.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'elegir', eleccion: 'reto' }));
+els.vrHecho.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'cerrar', salto: false }));
+els.vrSaltar.addEventListener('click', () => enviarVrResp({ tipo: 'vr', paso: 'cerrar', salto: true }));
 els.btnTerminar.addEventListener('click', () => {
   if (!soyHost) return;
   const payload = { juego: 'lobby', ronda: ronda + 1 };
@@ -1740,10 +1797,13 @@ function manejarAccion(accion, payload, meta) {
       break;
     }
     case 'empieza': {
-      // El host que acaba de recargar ignora repeticiones de partidas antiguas.
+      // Host que recarga: retoma la partida en curso (misma partida) y las
+      // nuevas; ignora solo repeticiones de partidas antiguas.
       if (soyHost && fase === 'lobby' && payload.partida) {
         try {
-          if (sessionStorage.getItem('nv-sala-partida') === payload.partida) return;
+          const partidaGuardada = sessionStorage.getItem('nv-sala-partida') || '';
+          const rondaGuardada = Number(sessionStorage.getItem('nv-sala-ronda') || 0);
+          if (payload.partida !== partidaGuardada && payload.ronda <= rondaGuardada) return;
         } catch (e) {}
       }
       if (payload.juego === 'lobby') { aplicarLobby(); return; }
@@ -1765,7 +1825,12 @@ function manejarAccion(accion, payload, meta) {
       });
       renderTodo();
       if (juegoActual === 'lobo') hostLoboResp(votanteId, payload.valor, payload.nombre);
+      else if (juegoActual === 'vr') hostVrResp(votanteId, payload.valor, payload.nombre);
       else comprobarTodasLasRespuestas();
+      break;
+    }
+    case 'estado': {
+      if (payload.juego === 'vr' && !soyHost) aplicarEstadoVr(payload);
       break;
     }
     case 'lobo': {
@@ -1823,5 +1888,6 @@ window.NVSala = {
   get ronda() { return ronda; },
   get soyHost() { return soyHost; },
   get miId() { return miId; },
+  get vr() { return { turnoId: vrTurnoId, carta: vrCarta, orden: ultimoEmpieza && ultimoEmpieza.orden, idx: ultimoEmpieza && ultimoEmpieza.idx }; },
   enviar
 };

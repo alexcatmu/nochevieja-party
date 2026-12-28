@@ -142,7 +142,7 @@
         <button data-juego="yo-nunca" class="btn btn-primario btn-grande" type="button">🤫 Yo Nunca en secreto</button>
         <button data-juego="impostor" class="btn btn-primario btn-grande" type="button">🕵️ El Impostor</button>
         <button data-juego="lobo" class="btn btn-primario btn-grande" type="button">🐺 El Lobo (4+ jugadores)</button>
-        <button data-juego="party" class="btn btn-primario btn-grande" type="button">🎉 Party Cacahuetes</button>
+        <button data-juego="vr" class="btn btn-primario btn-grande" type="button">🔥 Verdad o Reto</button>
 
         <p class="seccion-titulo">🔢 Rondas de «Has sido tú»</p>
         <div class="fila-botones" id="fila-rondas">
@@ -257,15 +257,21 @@
       </div>
     </div>
 
-    <!-- Juego 6: Party Cacahuetes -->
-    <div id="zona-party" class="zona-juego oculto">
-      <p class="texto-secundario">Ronda libre · 🎉 Party Cacahuetes</p>
-      <p class="resultado">Cierra los ojos, coge un cacahuete de colores y mira la suerte que te ha tocado. Cada uno a su ritmo:</p>
-      <div class="fila-botones">
-        <button id="party-btn" class="btn btn-primario btn-grande" type="button">🎨 Coger cacahuete</button>
+    <!-- Juego 6: Verdad o Reto por turnos -->
+    <div id="zona-vr" class="zona-juego oculto">
+      <p class="texto-secundario">🔥 Verdad o Reto · turno a turno</p>
+      <h2 id="vr-turno" class="texto-grande"></h2>
+      <p id="vr-instruccion" class="resultado"></p>
+      <div id="vr-elegir" class="fila-botones oculto">
+        <button id="vr-verdad" class="btn btn-primario btn-grande" type="button">❓ Verdad</button>
+        <button id="vr-reto" class="btn btn-primario btn-grande" type="button">🎭 Reto</button>
       </div>
-      <div id="party-resultado"></div>
-      <p class="texto-secundario">🟥 shot · 🟩 reto · 🟨 verdad · 🟦 eliges quién bebe · 🟪 beben todos · 🟧 cambio de sitios</p>
+      <p id="vr-carta" class="texto-grande oculto"></p>
+      <div id="vr-jugador-botones" class="fila-botones oculto">
+        <button id="vr-hecho" class="btn btn-primario" type="button">✅ ¡Hecho! (siguiente turno)</button>
+        <button id="vr-saltar" class="btn btn-secundario" type="button">😅 Saltar (bebe)</button>
+      </div>
+      <p id="vr-estado" class="texto-secundario oculto"></p>
     </div>
 
     <!-- Controles del anfitrión durante la partida -->
@@ -279,7 +285,9 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </main>
-<script src="js/contenido.js"></script>
-<script type="module" src="js/sala.js"></script>
+<script src="js/contenido.js?v=5"></script>
+<script src="js/trivia-banco.js?v=5"></script>
+<script src="js/bancos-extra.js?v=5"></script>
+<script type="module" src="js/sala.js?v=5"></script>
 </body>
 </html>
