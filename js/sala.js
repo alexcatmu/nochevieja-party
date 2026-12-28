@@ -15,8 +15,8 @@
 
 const TRYSTERO_URL = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
 const APP_ID = 'nochevieja-party-sala';
-const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela'];
-const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor'];
+const ACCIONES = ['hola', 'presente', 'empieza', 'resp', 'revela', 'lobo', 'privado'];
+const JUEGOS_SALA = ['has-sido-tu', 'trivia', 'yo-nunca', 'impostor', 'lobo', 'party'];
 const EMOJIS = ['🦊', '🐼', '🐸', '🦉', '🐙', '🐱', '🐶', '🦄', '🦁', '🐨'];
 
 const PREGUNTAS_HAS = [
@@ -67,7 +67,48 @@ const PREGUNTAS_HAS = [
   '¿Quién es más probable que se estrene la ropa del regalo ese mismo día?',
   '¿Quién es más probable que se apunte a todo y luego cancele?',
   '¿Quién es más probable que ponga música de los 2000 y se lo sepa todo?',
-  '¿Quién es más probable que sobreviva una semana sin móvil?'
+  '¿Quién es más probable que sobreviva una semana sin móvil?',
+  '¿Quién es más probable que baile sobre una mesa?',
+  '¿Quién es más probable que se sepa la coreografía de un villancico?',
+  '¿Quién es más probable que abra los regalos antes de tiempo?',
+  '¿Quién es más probable que le hable a la mascota como a una persona?',
+  '¿Quién es más probable que pida comida a domicilio tres veces por semana?',
+  '¿Quién es más probable que se sepa el menú de su restaurante favorito?',
+  '¿Quién es más probable que se eche una siesta en la playa?',
+  '¿Quién es más probable que se apunte a un maratón de películas de miedo?',
+  '¿Quién es más probable que cante en el coche a pleno pulmón?',
+  '¿Quién es más probable que tenga 2000 fotos sin mirar?',
+  '¿Quién es más probable que se compre ropa y no la estrene nunca?',
+  '¿Quién es más probable que se sepa todos los chismes del trabajo o de clase?',
+  '¿Quién es más probable que se convierta en crítico gastronómico?',
+  '¿Quién es más probable que pida extra de picante y se arrepienta?',
+  '¿Quién es más probable que se caiga en la pista de hielo?',
+  '¿Quién es más probable que se sepa inglés viendo series?',
+  '¿Quién es más probable que tenga el armario a punto de explotar?',
+  '¿Quién es más probable que pierda el paraguas el mismo día que lo compra?',
+  '¿Quién es más probable que haga cola por unas zapatillas de edición limitada?',
+  '¿Quién es más probable que se apunte a un concurso de televisión?',
+  '¿Quién es más probable que se sepa el número de teléfono de su casa de la infancia?',
+  '¿Quién es más probable que sea el fotógrafo oficial de cada salida?',
+  '¿Quién es más probable que pida el plato del día sin mirar la carta?',
+  '¿Quién es más probable que se duerma con la luz encendida?',
+  '¿Quién es más probable que cocine solo tres platos pero perfectos?',
+  '¿Quién es más probable que se tape los ojos en las películas de miedo?',
+  '¿Quién es más probable que llegue el primero a todos lados?',
+  '¿Quién es más probable que se apunte a clases de baile de forma repentina?',
+  '¿Quién es más probable que gane un concurso de karaoke?',
+  '¿Quién es más probable que se sepa canciones en tres idiomas?',
+  '¿Quién es más probable que hiciera colecciones de pequeño/a?',
+  '¿Quién es más probable que se sepa el reparto completo de su serie favorita?',
+  '¿Quién es más probable que triunfe con una cuenta de cocina?',
+  '¿Quién es más probable que se duerma en el sofá a las diez?',
+  '¿Quién es más probable que vaya de compras y vuelva solo/a con comida?',
+  '¿Quién es más probable que se sepa todos los atajos del teclado?',
+  '¿Quién es más probable que arregle tu ordenador en cinco minutos?',
+  '¿Quién es más probable que se apunte a un viaje improvisado mañana mismo?',
+  '¿Quién es más probable que tenga un plan B para todo?',
+  '¿Quién es más probable que se sepa las estadísticas de su equipo?',
+  '¿Quién es más probable que abra la ventana en pleno invierno?'
 ];
 
 const PAREJAS_IMPOSTOR = [
@@ -100,8 +141,40 @@ const PAREJAS_IMPOSTOR = [
   ['Flan', 'Natilla'],
   ['Micrófono', 'Cepillo de dientes'],
   ['Bicicleta', 'Patinete'],
-  ['Teatro', 'Concierto']
+  ['Teatro', 'Concierto'],
+  ['Bolígrafo', 'Lápiz'],
+  ['Gafas de sol', 'Gafas graduadas'],
+  ['Tostada', 'Bizcocho'],
+  ['Aurora', 'Atardecer'],
+  ['Karaoke', 'Concierto'],
+  ['Ducha', 'Bañera'],
+  ['Vacaciones', 'Puente festivo'],
+  ['Escoba', 'Aspirador'],
+  ['Termómetro', 'Mando a distancia'],
+  ['Puzzle', 'Sopa de letras'],
+  ['Cabaña', 'Tienda de campaña'],
+  ['Nieve', 'Hielo'],
+  ['Boda', 'Bautizo'],
+  ['Zapatillas de casa', 'Calcetines'],
+  ['Cercanías', 'Metro'],
+  ['Almuerzo', 'Cena'],
+  ['Sombrilla', 'Paraguas'],
+  ['Vela', 'Linterna'],
+  ['Foto Polaroid', 'Selfie']
 ];
+
+// 🎉 Party Cacahuetes: cada color escribe su propia suerte.
+const PARTY_COLORES = [
+  { color: '🟥 Rojo', accion: 'shot' },
+  { color: '🟩 Verde', accion: 'reto' },
+  { color: '🟨 Amarillo', accion: 'verdad' },
+  { color: '🟦 Azul', accion: 'elige' },
+  { color: '🟪 Morado', accion: 'todos' },
+  { color: '🟧 Naranja', accion: 'intercambio' }
+];
+
+const PARTY_FALLBACK_RETO = ['Imita a otro jugador hasta que alguien lo adivine.', 'Baila 10 segundos sin música.', 'Habla 20 segundos sin decir «e» ni «a».'];
+const PARTY_FALLBACK_VERDAD = ['¿Cuál ha sido tu peor regalo de Navidad?', '¿Qué canción das a todo volumen en el coche?'];
 
 // Trivia de la sala: temas variados (ciencia, cine, música, deporte, mundo…).
 // Formato {pregunta, opciones[4], correcta (índice), explicacion}.
@@ -142,7 +215,40 @@ const TRIVIA_SALA = [
   { pregunta: '¿Cuántos minutos tiene un cuarto de hora?', opciones: ['10', '15', '20', '25'], correcta: 1, explicacion: '60 dividido entre 4.' },
   { pregunta: '¿Qué toca un baterista?', opciones: ['Batería', 'Trompeta', 'Violín', 'Flauta'], correcta: 0, explicacion: 'Con baquetas y mucho ritmo.' },
   { pregunta: '¿Cuál es la montaña más alta del mundo?', opciones: ['K2', 'Everest', 'Mont Blanc', 'Kilimanjaro'], correcta: 1, explicacion: '8.849 metros.' },
-  { pregunta: '¿En qué fecha es Nochevieja?', opciones: ['24 de diciembre', '31 de diciembre', '5 de enero', '1 de enero'], correcta: 1, explicacion: 'La última noche del año.' }
+  { pregunta: '¿En qué fecha es Nochevieja?', opciones: ['24 de diciembre', '31 de diciembre', '5 de enero', '1 de enero'], correcta: 1, explicacion: 'La última noche del año.' },
+  { pregunta: '¿Cuántos lados tiene un hexágono?', opciones: ['5', '6', '7', '8'], correcta: 1, explicacion: 'Hexa = seis.' },
+  { pregunta: '¿Qué ave es símbolo de la paz?', opciones: ['Águila', 'Paloma', 'Gaviota', 'Búho'], correcta: 1, explicacion: 'Gracias a Picasso y su paloma de la paz.' },
+  { pregunta: '¿Qué planeta está más cerca del Sol?', opciones: ['Venus', 'Mercurio', 'Tierra', 'Marte'], correcta: 1, explicacion: 'Mercurio, a 58 millones de km.' },
+  { pregunta: '¿Quién escribió «Harry Potter»?', opciones: ['Stephen King', 'J.K. Rowling', 'J.R.R. Tolkien', 'George R.R. Martin'], correcta: 1, explicacion: 'Publicada en 1997.' },
+  { pregunta: '¿Cuál es el país con más habitantes?', opciones: ['China', 'India', 'EE. UU.', 'Indonesia'], correcta: 1, explicacion: 'India superó a China en 2023.' },
+  { pregunta: '¿Cuántas patas tiene una araña?', opciones: ['6', '8', '10', '12'], correcta: 1, explicacion: 'Ocho, por eso son arácnidos.' },
+  { pregunta: '¿Qué gas domina la atmósfera terrestre?', opciones: ['Oxígeno', 'Nitrógeno', 'CO₂', 'Argón'], correcta: 1, explicacion: 'Nitrógeno, un 78%.' },
+  { pregunta: '¿Cuál es el océano más pequeño?', opciones: ['Atlántico', 'Índico', 'Ártico', 'Pacífico'], correcta: 2, explicacion: 'El Ártico, rodeando el polo norte.' },
+  { pregunta: '¿Quién pintó el techo de la Capilla Sixtina?', opciones: ['Leonardo', 'Miguel Ángel', 'Rafael', 'Botticelli'], correcta: 1, explicacion: 'Entre 1508 y 1512.' },
+  { pregunta: '¿Cuántos jugadores por equipo en un saque inicial de fútbol?', opciones: ['10', '11', '12', '9'], correcta: 1, explicacion: 'Once, incluido el portero.' },
+  { pregunta: '¿Cuál es la moneda de Japón?', opciones: ['Yuan', 'Won', 'Yen', 'Rupia'], correcta: 2, explicacion: 'El yen (¥).' },
+  { pregunta: '¿Qué animal es famoso por su memoria?', opciones: ['Delfín', 'Elefante', 'Loro', 'Perro'], correcta: 1, explicacion: '«Memoria de elefante».' },
+  { pregunta: '¿Cuántas notas musicales hay?', opciones: ['5', '6', '7', '8'], correcta: 2, explicacion: 'Do, re, mi, fa, sol, la, si.' },
+  { pregunta: '¿Qué río pasa por París?', opciones: ['Támesis', 'Sena', 'Rin', 'Loira'], correcta: 1, explicacion: 'El Sena, con sus bouquinistes.' },
+  { pregunta: '¿Cuánto tarda la Luna en dar la vuelta a la Tierra (aprox.)?', opciones: ['7 días', '14 días', '28 días', '365 días'], correcta: 2, explicacion: 'Un mes lunar, 27,3 días.' },
+  { pregunta: '¿Quién propuso la teoría de la relatividad?', opciones: ['Newton', 'Einstein', 'Bohr', 'Galileo'], correcta: 1, explicacion: 'Albert Einstein, 1905 y 1915.' },
+  { pregunta: '¿En qué deporte brilló Michael Jordan?', opciones: ['Béisbol', 'Baloncesto', 'Fútbol americano', 'Golf'], correcta: 1, explicacion: 'Seis anillos con los Bulls.' },
+  { pregunta: '¿Cuántos anillos tiene el símbolo olímpico?', opciones: ['4', '5', '6', '7'], correcta: 1, explicacion: 'Cinco, uno por continente.' },
+  { pregunta: '¿Cuál es la capital de Canadá?', opciones: ['Toronto', 'Vancouver', 'Ottawa', 'Montreal'], correcta: 2, explicacion: 'Ottawa, elegida por paz entre ingleses y franceses.' },
+  { pregunta: '¿Cuántas cuerdas tiene un violín?', opciones: ['3', '4', '5', '6'], correcta: 1, explicacion: 'Sol, re, la, mi.' },
+  { pregunta: '¿Cuánto es 9 × 8?', opciones: ['63', '72', '81', '64'], correcta: 1, explicacion: '72, sin calculadora 😉' },
+  { pregunta: '¿Qué órgano bombea la sangre?', opciones: ['Pulmón', 'Hígado', 'Corazón', 'Riñón'], correcta: 2, explicacion: 'Unos 100.000 latidos al día.' },
+  { pregunta: '¿Cuál es la estrella más cercana a la Tierra?', opciones: ['La Luna', 'Sirio', 'El Sol', 'Vega'], correcta: 2, explicacion: 'El Sol: 150 millones de km.' },
+  { pregunta: '¿Cuánto vale un tiro libre anotado en baloncesto?', opciones: ['1', '2', '3', '4'], correcta: 0, explicacion: 'Un punto.' },
+  { pregunta: '¿Cuál es el mamífero más grande del mundo?', opciones: ['Elefante africano', 'Ballena azul', 'Orca', 'Tiburón blanco'], correcta: 1, explicacion: 'Hasta 30 metros y 180 toneladas.' },
+  { pregunta: '¿Cuántos elementos tiene la tabla periódica (aprox.)?', opciones: ['98', '108', '118', '128'], correcta: 2, explicacion: '118 confirmados.' },
+  { pregunta: '¿Quién escribió «El señor de los anillos»?', opciones: ['J.K. Rowling', 'J.R.R. Tolkien', 'G.R.R. Martin', 'C.S. Lewis'], correcta: 1, explicacion: 'Tolkien, publicada en 1954.' },
+  { pregunta: '¿Cuál es el hueso más largo del cuerpo humano?', opciones: ['Fémur', 'Húmero', 'Tibia', 'Radio'], correcta: 0, explicacion: 'Un cuarto de tu altura.' },
+  { pregunta: '¿En qué país nació el flamenco?', opciones: ['Portugal', 'España', 'México', 'Argentina'], correcta: 1, explicacion: 'Andalucía, patrimonio de la humanidad.' },
+  { pregunta: '¿Qué día se celebra Nochebuena?', opciones: ['24 de diciembre', '25 de diciembre', '31 de diciembre', '28 de diciembre'], correcta: 0, explicacion: 'La víspera de Navidad.' },
+  { pregunta: '¿De qué país es originaria la tradición del árbol de Navidad?', opciones: ['Italia', 'Alemania', 'Francia', 'Noruega'], correcta: 1, explicacion: 'Del siglo XVI en Alemania.' },
+  { pregunta: '¿Qué animales tiran del trineo de Santa Claus?', opciones: ['Renos', 'Caballos', 'Ponis', 'Alces'], correcta: 0, explicacion: 'Nueve renos, con Rudolph a la cabeza.' },
+  { pregunta: '¿Cuál es el postre típico del día de Reyes en España?', opciones: ['Turrón', 'Polvorones', 'Roscón', 'Mazapán'], correcta: 2, explicacion: 'Con sorpresa y corona incluidas.' }
 ];
 
 // Yo Nunca extra para la sala (seguro y divertido).
@@ -170,7 +276,35 @@ const YN_SALA = [
   'Yo nunca me he reído de mi propio chiste sin que se riera nadie más.',
   'Yo nunca he visto una serie entera en un solo día.',
   'Yo nunca me he presentado un día tarde por mirar mal la fecha.',
-  'Yo nunca he comprado un regalo delante de quien lo recibía.'
+  'Yo nunca he comprado un regalo delante de quien lo recibía.',
+  'Yo nunca he ido a trabajar o a clase en pijama.',
+  'Yo nunca me he quedado sin batería en plena fiesta.',
+  'Yo nunca he hecho la compra a las 3 de la madrugada.',
+  'Yo nunca he exagerado un poco mi currículum.',
+  'Yo nunca me he perdido en mi propia ciudad.',
+  'Yo nunca he hablado con acento de otro país sin darme cuenta.',
+  'Yo nunca he intentado cocinar algo complicado y he acabado pidiendo comida a domicilio.',
+  'Yo nunca he visto la misma película más de cinco veces.',
+  'Yo nunca he cantado en el coche hasta quedarme ronco/a.',
+  'Yo nunca me he comprado ropa para una ocasión y la he estrenado meses después.',
+  'Yo nunca he puesto una alarma y la he apagado sin darme cuenta.',
+  'Yo nunca me he ido de excursión y me he olvidado la comida.',
+  'Yo nunca he dormido una siesta de más de tres horas.',
+  'Yo nunca he escrito un diario.',
+  'Yo nunca he hecho un pícnic en el salón.',
+  'Yo nunca he bailado con el secador como micrófono.',
+  'Yo nunca he pedido un plato solo por cómo sonaba su nombre.',
+  'Yo nunca me he cortado el pelo y me he arrepentido a la semana.',
+  'Yo nunca he empezado una serie nueva en plena época de exámenes.',
+  'Yo nunca he dicho «ya salgo» estando en la ducha.',
+  'Yo nunca he probado una receta de internet que me saliera a la primera.',
+  'Yo nunca he ido a la playa en invierno.',
+  'Yo nunca me he montado en los tiovivos siendo adulto/a.',
+  'Yo nunca he hecho cola una hora por probar un sitio de moda.',
+  'Yo nunca he grabado un vídeo bailando sin publicarlo.',
+  'Yo nunca me he aprendido un truco de magia de pequeño/a.',
+  'Yo nunca he escrito una carta a los Reyes Magos siendo adulto/a.',
+  'Yo nunca he celebrado mi cumpleaños dos veces.'
 ];
 
 const FALLBACK_TRIVIA = [
@@ -252,6 +386,23 @@ const els = {
   impResultado: $('imp-resultado'),
   impPalabras: $('imp-palabras'),
   impRecuento: $('imp-recuento'),
+  // el lobo
+  zonaLobo: $('zona-lobo'),
+  loboRol: $('lobo-rol'),
+  loboRolTexto: $('lobo-rol-texto'),
+  loboRolInfo: $('lobo-rol-info'),
+  loboFaseTexto: $('lobo-fase-texto'),
+  loboPrivado: $('lobo-privado'),
+  loboAcciones: $('lobo-acciones'),
+  loboEstado: $('lobo-estado'),
+  loboHost: $('lobo-host'),
+  loboBtnFase: $('lobo-btn-fase'),
+  loboFin: $('lobo-fin'),
+  loboFinTexto: $('lobo-fin-texto'),
+  // party cacahuetes
+  zonaParty: $('zona-party'),
+  partyBtn: $('party-btn'),
+  partyResultado: $('party-resultado'),
   // controles
   btnRevelarYa: $('btn-revelar-ya'),
   btnSiguiente: $('btn-siguiente'),
@@ -336,6 +487,16 @@ let marcador = {};             // trivia: id -> puntos (host autoridad, difundid
 let correctaHost = null;       // host/trivia: {idx, explicacion}
 let usados = {};               // índices usados por banco para no repetir
 let rondasTotales = 10;        // rondas de «Has sido tú» (elige el anfitrión: 5/10/15)
+// Estado de El Lobo (común a host e invitados)
+let miRolLobo = null;          // 'lobo' | 'vidente' | 'aldeano'
+let vivoLobo = true;
+let faseLobo = 'noche';        // 'noche' | 'dia' | 'votar' | 'ajusticiado' | 'fin'
+let loboMuertos = [];
+let loboUltimo = null;         // {id, rol} del último caído
+let privadoLobo = '';          // visión del vidente
+let loboHecha = false;         // acción de la fase ya enviada
+// Estado host de El Lobo
+let loboH = null;              // {fase, muertos, roles, matado, rondaL, finTexto}
 
 const respuestasHost = new Map(); // votanteId -> {valor, nombre}
 let esperadosHost = new Set();
@@ -560,6 +721,10 @@ function empezarJuego(juego) {
   const nuevaRonda = fase === 'lobby' ? 1 : ronda + 1;
   if (nuevaRonda === 1) marcador = {}; // partida nueva: marcador a cero
   const base = { juego, ronda: nuevaRonda };
+  // Identificador de partida: permite al host que recarga descartar rondas obsoletas.
+  base.partida = (nuevaRonda === 1 || !ultimoEmpieza || !ultimoEmpieza.partida)
+    ? nuevoIdMensaje()
+    : ultimoEmpieza.partida;
 
   if (juego === 'has-sido-tu') {
     base.pregunta = elegirSinRepetir(PREGUNTAS_HAS, 'has').item;
@@ -577,6 +742,17 @@ function empezarJuego(juego) {
     base.seed = nuevoIdMensaje();
     base.ids = idsOrdenados();
     base.pareja = pareja;
+  } else if (juego === 'lobo') {
+    const idsLobo = idsOrdenados();
+    if (idsLobo.length < 4) {
+      mostrarToast('El Lobo necesita al menos 4 jugadores 🐺');
+      return;
+    }
+    base.seed = nuevoIdMensaje();
+    base.ids = idsLobo;
+    base.config = configLobo(idsLobo.length);
+  } else if (juego === 'party') {
+    base.modo = 'cacahuetes';
   }
 
   ultimoEmpieza = base;
@@ -592,15 +768,59 @@ function reenviarEstado() {
   }
 }
 
+function configLobo(n) {
+  return { nLobos: n >= 7 ? 2 : 1, conVidente: n >= 5 };
+}
+
+function rolesLobo(ids, seed, config) {
+  const ranking = ids
+    .map((id) => ({ id, h: hashStr(seed + '|' + id) }))
+    .sort((a, b) => a.h - b.h || a.id.localeCompare(b.id));
+  const roles = new Map();
+  ranking.forEach((r, i) => {
+    if (i < config.nLobos) roles.set(r.id, 'lobo');
+    else if (config.conVidente && i === config.nLobos) roles.set(r.id, 'vidente');
+    else roles.set(r.id, 'aldeano');
+  });
+  return roles;
+}
+
+function nombreRolLobo(rol) {
+  return rol === 'lobo' ? '🐺 LOBO' : rol === 'vidente' ? '🔮 VIDENTE' : '👨‍🌾 ALDEANO';
+}
+
 function aplicarEmpieza(datos) {
   juegoActual = datos.juego;
   ronda = datos.ronda;
   ultimoEmpieza = datos;
+  try { sessionStorage.setItem('nv-sala-partida', datos.partida || ''); } catch (e) {}
   if (datos.ronda === 1) marcador = {};
   if (typeof datos.rondasTotales === 'number') rondasTotales = datos.rondasTotales;
   correctaHost = juegoActual === 'trivia' && typeof datos.correctaIdx === 'number'
     ? { idx: datos.correctaIdx, explicacion: datos.explicacion || '' }
     : null;
+  if (juegoActual === 'lobo') {
+    miRolLobo = rolesLobo(datos.ids, datos.seed, datos.config).get(miId) || 'aldeano';
+    vivoLobo = true;
+    faseLobo = 'noche';
+    loboMuertos = [];
+    loboUltimo = null;
+    privadoLobo = '';
+    loboHecha = false;
+    if (soyHost) {
+      loboH = {
+        fase: 'noche',
+        muertos: [],
+        roles: rolesLobo(datos.ids, datos.seed, datos.config),
+        matado: null,
+        rondaL: 1,
+        finTexto: null
+      };
+    }
+  } else {
+    miRolLobo = null;
+    loboH = null;
+  }
   fase = 'votar';
   miRespuesta = null;
   impPalabraVista = false;
@@ -711,6 +931,237 @@ function aplicarRevela(datos) {
   revelaActual = datos;
   if (datos.juego === 'trivia' && datos.marcador) marcador = datos.marcador;
   renderTodo();
+}
+
+/* ---------------- 🐺 El Lobo ---------------- */
+
+function enviarLoboResp(valor) {
+  if (loboHecha || !vivoLobo) return;
+  loboHecha = true;
+  enviar('resp', { ronda, juego: 'lobo', valor, id: miId, nombre: miNombre });
+  if (soyHost) hostLoboResp(miId, valor, miNombre);
+  renderTodo();
+}
+
+function hostLoboResp(id, valor, nombre) {
+  if (!loboH) return;
+  if (loboH.fase === 'noche' && valor && valor.tipo === 'matar') {
+    if (!loboH.matado && !loboH.muertos.includes(valor.objetivo)) loboH.matado = valor.objetivo;
+  } else if (loboH.fase === 'noche' && valor && valor.tipo === 'ver') {
+    const rol = loboH.roles.get(valor.objetivo) || 'aldeano';
+    enviar('privado', {
+      para: id,
+      texto: '🔮 ' + nombreDe(valor.objetivo) + ' es ' + nombreRolLobo(rol)
+    });
+  }
+  // 'votar' se recuenta al pulsar «Ajusticiar».
+  renderTodo();
+}
+
+function hostLoboFase() {
+  if (!soyHost || !loboH) return;
+  const vivos = (ultimoEmpieza.ids || []).filter((id) => !loboH.muertos.includes(id));
+
+  if (loboH.fase === 'noche') {
+    let ultimo = null;
+    if (loboH.matado && !loboH.muertos.includes(loboH.matado)) {
+      loboH.muertos.push(loboH.matado);
+      ultimo = { id: loboH.matado, rol: loboH.roles.get(loboH.matado) || 'aldeano' };
+    }
+    loboH.matado = null;
+    loboH.fase = 'dia';
+    enviar('lobo', { fase: 'dia', muertos: loboH.muertos, ultimo });
+    aplicarLoboFase({ fase: 'dia', muertos: loboH.muertos, ultimo });
+  } else if (loboH.fase === 'dia') {
+    loboH.fase = 'votar';
+    enviar('lobo', { fase: 'votar', muertos: loboH.muertos });
+    aplicarLoboFase({ fase: 'votar', muertos: loboH.muertos });
+  } else if (loboH.fase === 'votar') {
+    const recuento = new Map();
+    for (const [id, valor] of respuestasHost) {
+      if (valor.valor && valor.valor.tipo === 'votar' && !loboH.muertos.includes(id)) {
+        recuento.set(valor.valor.objetivo, (recuento.get(valor.valor.objetivo) || 0) + 1);
+      }
+    }
+    let elegido = null, maxV = 0;
+    for (const [id, n] of recuento) {
+      if (n > maxV && !loboH.muertos.includes(id)) { elegido = id; maxV = n; }
+    }
+    let ultimo = null;
+    if (elegido) {
+      loboH.muertos.push(elegido);
+      ultimo = { id: elegido, rol: loboH.roles.get(elegido) || 'aldeano' };
+    }
+    // ¿Fin de partida?
+    const vivosAhora = (ultimoEmpieza.ids || []).filter((id) => !loboH.muertos.includes(id));
+    const lobos = vivosAhora.filter((id) => loboH.roles.get(id) === 'lobo').length;
+    const aldeanos = vivosAhora.length - lobos;
+    if (lobos === 0) loboH.finTexto = '🎉 ¡Los aldeanos ganan! Los lobos han sido cazados.';
+    else if (lobos >= aldeanos) loboH.finTexto = '🐺 ¡Los lobos ganan! Ya son mayoría en el pueblo.';
+    loboH.fase = 'ajusticiado';
+    enviar('lobo', { fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto });
+    aplicarLoboFase({ fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto });
+  } else if (loboH.fase === 'ajusticiado') {
+    if (loboH.finTexto) {
+      loboH.fase = 'fin';
+      enviar('lobo', { fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos });
+      aplicarLoboFase({ fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos });
+    } else {
+      loboH.rondaL += 1;
+      loboH.fase = 'noche';
+      enviar('lobo', { fase: 'noche', muertos: loboH.muertos });
+      aplicarLoboFase({ fase: 'noche', muertos: loboH.muertos });
+    }
+  }
+}
+
+function aplicarLoboFase(datos) {
+  faseLobo = datos.fase;
+  loboMuertos = datos.muertos || loboMuertos;
+  loboUltimo = datos.ultimo !== undefined ? datos.ultimo : loboUltimo;
+  loboHecha = false;
+  if (datos.fase === 'noche') privadoLobo = '';
+  if (datos.finTexto) loboUltimo = datos.ultimo || loboUltimo;
+  if (datos.fase === 'noche' && !datos.ultimo) loboUltimo = null;
+  if (datos.fase === 'dia' || datos.fase === 'ajusticiado') loboUltimo = datos.ultimo || null;
+  if (datos.fase === 'fin') loboUltimo = null;
+  if (loboMuertos.includes(miId)) vivoLobo = false;
+  renderTodo();
+}
+
+function renderLobo() {
+  const datos = ultimoEmpieza || {};
+  const ids = Array.isArray(datos.ids) ? datos.ids : idsOrdenados();
+  const vivos = ids.filter((id) => !loboMuertos.includes(id));
+
+  // Mi rol
+  els.loboRol.classList.remove('oculto');
+  if (vivoLobo) {
+    els.loboRolTexto.textContent = nombreRolLobo(miRolLobo);
+    els.loboRolInfo.textContent = miRolLobo === 'lobo'
+      ? 'De noche elige el pueblo una víctima. No dejes que descubran quién eres.'
+      : miRolLobo === 'vidente'
+        ? 'De noche podrás descubrir el rol de un jugador.'
+        : 'Descubre a los lobos antes de que os eliminen.';
+  } else {
+    els.loboRolTexto.textContent = '💀 Has muerto';
+    els.loboRolInfo.textContent = 'Eras ' + nombreRolLobo(miRolLobo) + '. Modo espectador: ¡que gane el mejor!';
+  }
+
+  // Fase
+  if (faseLobo === 'noche') els.loboFaseTexto.textContent = '🌙 Es de noche… el pueblo duerme.';
+  else if (faseLobo === 'dia') els.loboFaseTexto.textContent = '☀️ ¡Amanece!' + (loboUltimo ? ' Anoche murió ' + nombreDe(loboUltimo.id) + ' (' + nombreRolLobo(loboUltimo.rol) + ').' : ' Anoche no murió nadie.');
+  else if (faseLobo === 'votar') els.loboFaseTexto.textContent = '🗳️ Votación: ¿a quién ajusticiamos?';
+  else if (faseLobo === 'ajusticiado') els.loboFaseTexto.textContent = '⚖️ El grupo ha decidido.' + (loboUltimo ? ' ' + nombreDe(loboUltimo.id) + ' era ' + nombreRolLobo(loboUltimo.rol) + '.' : ' Empate: nadie ha muerto.');
+  else if (faseLobo === 'fin') els.loboFaseTexto.textContent = '🏁 Fin de la partida.';
+
+  // Visión del vidente
+  els.loboPrivado.classList.toggle('oculto', !privadoLobo);
+  els.loboPrivado.textContent = privadoLobo;
+
+  // Acciones
+  els.loboAcciones.textContent = '';
+  const puede = vivoLobo && !loboHecha && faseLobo !== 'fin';
+  if (faseLobo === 'noche' && puede && miRolLobo === 'lobo') {
+    els.loboAcciones.appendChild(renderListaLobo('🍖 Elige a tu víctima:', vivos.filter((id) => id !== miId && (miRolLobo !== 'lobo' || loboH === null || !hostEsLobo(id))), (id) => enviarLoboResp({ tipo: 'matar', objetivo: id })));
+  } else if (faseLobo === 'noche' && puede && miRolLobo === 'vidente') {
+    els.loboAcciones.appendChild(renderListaLobo('🔮 ¿A quién quieres ver?', vivos.filter((id) => id !== miId), (id) => enviarLoboResp({ tipo: 'ver', objetivo: id })));
+  } else if (faseLobo === 'votar' && puede) {
+    els.loboAcciones.appendChild(renderListaLobo('🗳️ Vota al sospechoso:', vivos.filter((id) => id !== miId), (id) => enviarLoboResp({ tipo: 'votar', objetivo: id })));
+  }
+
+  // Panel del anfitrión (narrador)
+  els.loboHost.classList.toggle('oculto', !soyHost || faseLobo === 'fin');
+  if (soyHost && loboH) {
+    const vivosAhora = ids.filter((id) => !loboH.muertos.includes(id));
+    const lobosVivos = vivosAhora.filter((id) => loboH.roles.get(id) === 'lobo').length;
+    const votos = [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'votar').length;
+    els.loboEstado.textContent = 'Rol por rol: ' + ids.map((id) => nombreDe(id) + ' ' + (loboH.roles.get(id) === 'lobo' ? '🐺' : loboH.roles.get(id) === 'vidente' ? '🔮' : '👨‍🌾') + (loboH.muertos.includes(id) ? '💀' : '')).join(' · ') + ' — Lobos vivos: ' + lobosVivos + (faseLobo === 'votar' ? ' · Votos: ' + votos + '/' + vivosAhora.length : '');
+    els.loboEstado.classList.remove('oculto');
+    els.loboBtnFase.textContent = loboH.fase === 'noche' ? '☀️ Amanecer' : loboH.fase === 'dia' ? '🗳️ Ir a votación' : loboH.fase === 'votar' ? '⚖️ Ajusticiar' : loboH.finTexto ? '🏆 Ver resultado' : '🌙 Noche siguiente';
+  } else {
+    els.loboEstado.classList.add('oculto');
+  }
+
+  els.loboFin.classList.toggle('oculto', faseLobo !== 'fin');
+  if (faseLobo === 'fin') {
+    const fin = loboH && loboH.finTexto ? loboH.finTexto : '';
+    els.loboFinTexto.textContent = fin + ' Roles: ' + ids.map((id) => nombreDe(id) + ' (' + nombreRolLobo(loboH ? loboH.roles.get(id) : 'aldeano') + ')' + (loboMuertos.includes(id) ? ' 💀' : '')).join(' · ');
+  }
+}
+
+function hostEsLobo(id) {
+  return !!(loboH && loboH.roles.get(id) === 'lobo');
+}
+
+function renderListaLobo(titulo, ids, alPulsar) {
+  const cont = document.createElement('div');
+  const p = document.createElement('p');
+  p.className = 'resultado';
+  p.textContent = titulo;
+  cont.appendChild(p);
+  ids.sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), 'es')).forEach((id) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'opcion-btn';
+    btn.textContent = emojiDe(id) + ' ' + nombreDe(id);
+    btn.addEventListener('click', () => alPulsar(id));
+    cont.appendChild(btn);
+  });
+  return cont;
+}
+
+/* ---------------- 🎉 Party Cacahuetes ---------------- */
+
+function partyCoger() {
+  const eleccion = PARTY_COLORES[Math.floor(Math.random() * PARTY_COLORES.length)];
+  const cont = els.partyResultado;
+  cont.textContent = '';
+
+  const colorEl = document.createElement('p');
+  colorEl.className = 'imp-palabra';
+  colorEl.textContent = eleccion.color;
+  cont.appendChild(colorEl);
+
+  const accionEl = document.createElement('p');
+  accionEl.className = 'resultado';
+  const contenido = (window.CONTENIDO || {});
+  const retos = (contenido.reto && contenido.reto.length ? contenido.reto : PARTY_FALLBACK_RETO);
+  const verdades = (contenido.verdad && contenido.verdad.length ? contenido.verdad : PARTY_FALLBACK_VERDAD);
+  const azarTxt = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  if (eleccion.accion === 'shot') accionEl.textContent = '🥃 ¡Bebe un shot! (o un trago largo)';
+  else if (eleccion.accion === 'reto') accionEl.textContent = '🎭 Reto: ' + azarTxt(retos);
+  else if (eleccion.accion === 'verdad') accionEl.textContent = '❓ Verdad: ' + azarTxt(verdades);
+  else if (eleccion.accion === 'elige') accionEl.textContent = '👉 Elige quién bebe contigo:';
+  else if (eleccion.accion === 'todos') accionEl.textContent = '🍻 ¡Bebéis todos! ¡Brindis!';
+  else accionEl.textContent = '↔️ ¡Cambio de sitios! ¡Corred!';
+  cont.appendChild(accionEl);
+
+  if (eleccion.accion === 'elige') {
+    const lista = [...jugadores.values()].filter((j) => j.id !== miId);
+    lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).forEach((j) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opcion-btn';
+      btn.textContent = j.emoji + ' ' + j.nombre;
+      btn.addEventListener('click', () => {
+        const elegido = document.createElement('p');
+        elegido.className = 'resultado';
+        elegido.textContent = '🥃 ¡A beber, ' + j.nombre + '! 🍻';
+        cont.appendChild(elegido);
+        mostrarToast('🥃 ¡A beber, ' + j.nombre + '!');
+      });
+      cont.appendChild(btn);
+    });
+  }
+
+  const otra = document.createElement('button');
+  otra.type = 'button';
+  otra.className = 'btn btn-secundario';
+  otra.textContent = '🎨 Otro cacahuete';
+  otra.addEventListener('click', partyCoger);
+  cont.appendChild(otra);
 }
 
 /* ---------------- Render ---------------- */
@@ -1096,6 +1547,8 @@ function renderJuego() {
   els.zonaTrivia.classList.toggle('oculto', !enJuego || juegoActual !== 'trivia');
   els.zonaYonunca.classList.toggle('oculto', !enJuego || juegoActual !== 'yo-nunca');
   els.zonaImpostor.classList.toggle('oculto', !enJuego || juegoActual !== 'impostor');
+  els.zonaLobo.classList.toggle('oculto', !enJuego || juegoActual !== 'lobo');
+  els.zonaParty.classList.toggle('oculto', !enJuego || juegoActual !== 'party');
 
   // Controles comunes
   const esHostJuego = soyHost && enJuego;
@@ -1109,9 +1562,12 @@ function renderJuego() {
   if (esHostJuego && esFinalHas && fase === 'revelado') els.btnTerminar.textContent = '🏁 Ver podio y volver a juegos';
   else els.btnTerminar.textContent = '🏁 Terminar juego';
   els.esperandoSiguiente.classList.toggle('oculto', !(enJuego && !soyHost && fase === 'revelado' && !esFinalHas));
-  if (!esHostJuego) els.btnRevelarYa.classList.add('oculto');
+  if (!esHostJuego || juegoActual === 'lobo' || juegoActual === 'party') els.btnRevelarYa.classList.add('oculto');
 
   if (!enJuego) return;
+
+  if (juegoActual === 'lobo') { renderLobo(); return; }
+  if (juegoActual === 'party') return; // cada uno coge sus cacahuetes cuando quiere
 
   if (juegoActual === 'has-sido-tu') {
     fase === 'votar' ? renderHasVotar() : renderHasRevela();
@@ -1237,6 +1693,8 @@ document.querySelectorAll('#fila-rondas [data-rondas]').forEach((btn) => {
 els.btnSiguiente.addEventListener('click', () => {
   if (soyHost && juegoActual) empezarJuego(juegoActual); // siguiente ronda del MISMO juego
 });
+els.loboBtnFase.addEventListener('click', hostLoboFase);
+els.partyBtn.addEventListener('click', partyCoger);
 els.btnTerminar.addEventListener('click', () => {
   if (!soyHost) return;
   const payload = { juego: 'lobby', ronda: ronda + 1 };
@@ -1282,6 +1740,12 @@ function manejarAccion(accion, payload, meta) {
       break;
     }
     case 'empieza': {
+      // El host que acaba de recargar ignora repeticiones de partidas antiguas.
+      if (soyHost && fase === 'lobby' && payload.partida) {
+        try {
+          if (sessionStorage.getItem('nv-sala-partida') === payload.partida) return;
+        } catch (e) {}
+      }
       if (payload.juego === 'lobby') { aplicarLobby(); return; }
       if (!JUEGOS_SALA.includes(payload.juego)) return;
       if (typeof payload.ronda !== 'number' || payload.ronda < 1) return;
@@ -1300,7 +1764,20 @@ function manejarAccion(accion, payload, meta) {
         nombre: payload.nombre || nombreDe(votanteId)
       });
       renderTodo();
-      comprobarTodasLasRespuestas();
+      if (juegoActual === 'lobo') hostLoboResp(votanteId, payload.valor, payload.nombre);
+      else comprobarTodasLasRespuestas();
+      break;
+    }
+    case 'lobo': {
+      if (soyHost) return; // el host ya aplicó el cambio de fase localmente
+      aplicarLoboFase(payload);
+      break;
+    }
+    case 'privado': {
+      if (payload.para === miId) {
+        privadoLobo = payload.texto || '';
+        renderTodo();
+      }
       break;
     }
     case 'revela': {

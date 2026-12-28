@@ -141,6 +141,8 @@
         <button data-juego="trivia" class="btn btn-primario btn-grande" type="button">🎯 Trivia Relámpago</button>
         <button data-juego="yo-nunca" class="btn btn-primario btn-grande" type="button">🤫 Yo Nunca en secreto</button>
         <button data-juego="impostor" class="btn btn-primario btn-grande" type="button">🕵️ El Impostor</button>
+        <button data-juego="lobo" class="btn btn-primario btn-grande" type="button">🐺 El Lobo (4+ jugadores)</button>
+        <button data-juego="party" class="btn btn-primario btn-grande" type="button">🎉 Party Cacahuetes</button>
 
         <p class="seccion-titulo">🔢 Rondas de «Has sido tú»</p>
         <div class="fila-botones" id="fila-rondas">
@@ -234,6 +236,36 @@
         <p id="imp-palabras" class="texto-secundario"></p>
         <ul id="imp-recuento" class="lista-jugadores"></ul>
       </div>
+    </div>
+
+    <!-- Juego 5: El Lobo -->
+    <div id="zona-lobo" class="zona-juego oculto">
+      <p class="texto-secundario">🐺 El Lobo de Nochevieja · narrador automático</p>
+      <div id="lobo-rol" class="oculto">
+        <p id="lobo-rol-texto" class="imp-palabra"></p>
+        <p id="lobo-rol-info" class="texto-secundario"></p>
+      </div>
+      <p id="lobo-fase-texto" class="texto-grande"></p>
+      <p id="lobo-privado" class="resultado oculto"></p>
+      <div id="lobo-acciones"></div>
+      <p id="lobo-estado" class="texto-secundario oculto"></p>
+      <div id="lobo-host" class="fila-botones oculto">
+        <button id="lobo-btn-fase" class="btn btn-primario btn-grande" type="button">☀️ Amanecer</button>
+      </div>
+      <div id="lobo-fin" class="oculto">
+        <p id="lobo-fin-texto" class="resultado"></p>
+      </div>
+    </div>
+
+    <!-- Juego 6: Party Cacahuetes -->
+    <div id="zona-party" class="zona-juego oculto">
+      <p class="texto-secundario">Ronda libre · 🎉 Party Cacahuetes</p>
+      <p class="resultado">Cierra los ojos, coge un cacahuete de colores y mira la suerte que te ha tocado. Cada uno a su ritmo:</p>
+      <div class="fila-botones">
+        <button id="party-btn" class="btn btn-primario btn-grande" type="button">🎨 Coger cacahuete</button>
+      </div>
+      <div id="party-resultado"></div>
+      <p class="texto-secundario">🟥 shot · 🟩 reto · 🟨 verdad · 🟦 eliges quién bebe · 🟪 beben todos · 🟧 cambio de sitios</p>
     </div>
 
     <!-- Controles del anfitrión durante la partida -->
