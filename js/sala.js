@@ -416,6 +416,8 @@ const els = {
   charadasCarta: $('charadas-carta'),
   charadasInstruccion: $('charadas-instruccion'),
   charadasOpciones: $('charadas-opciones'),
+  charadasInput: $('charadas-input'),
+  charadasEnviar: $('charadas-enviar'),
   charadasEstado: $('charadas-estado'),
   charadasPanelRevela: $('charadas-panel-revela'),
   charadasRevela: $('charadas-revela'),
@@ -856,6 +858,24 @@ function reenviarEstado() {
   }
 }
 
+function refrescarOrden() {
+  // En juegos por turnos (vr, charadas): si entra alguien nuevo, se actualiza
+  // el orden manteniendo al actor actual si sigue presente, y se re-difunde.
+  if (!ultimoEmpieza || !Array.isArray(ultimoEmpieza.orden)) return;
+  if (juegoActual !== 'vr' && juegoActual !== 'charadas') { reenviarEstado(); return; }
+  const nueva = idsOrdenados();
+  const vieja = ultimoEmpieza.orden;
+  const igual = nueva.length === vieja.length && nueva.every((id, i) => id === vieja[i]);
+  if (igual) { reenviarEstado(); return; }
+  const idxViejo = typeof ultimoEmpieza.idx === 'number' ? ultimoEmpieza.idx : 0;
+  const actorViejo = vieja[idxViejo % vieja.length];
+  let idx = nueva.indexOf(actorViejo);
+  if (idx < 0) idx = 0;
+  ultimoEmpieza.orden = nueva;
+  ultimoEmpieza.idx = idx;
+  reenviarEstado();
+}
+
 function configLobo(n) {
   return { nLobos: n >= 7 ? 2 : 1, conVidente: n >= 5 };
 }
@@ -884,6 +904,7 @@ function aplicarEmpieza(datos) {
   try {
     sessionStorage.setItem('nv-sala-partida', datos.partida || '');
     sessionStorage.setItem('nv-sala-ronda', String(datos.ronda || 0));
+    sessionStorage.setItem('nv-sala-juego', datos.juego || '');
   } catch (e) {}
   if (datos.ronda === 1) marcador = {};
   if (typeof datos.rondasTotales === 'number') rondasTotales = datos.rondasTotales;
@@ -946,7 +967,7 @@ function aplicarLobby() {
   ultimoEmpieza = null;
   revelaActual = null;
   miRespuesta = null;
-  try { sessionStorage.setItem('nv-sala-partida', ''); } catch (e) {}
+  try { sessionStorage.setItem('nv-sala-partida', ''); sessionStorage.setItem('nv-sala-ronda', '0'); sessionStorage.setItem('nv-sala-juego', ''); } catch (e) {}
   if (soyHost) { respuestasHost.clear(); marcador = {}; }
   renderTodo();
 }
@@ -1301,6 +1322,31 @@ function normTxt(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 }
 
+function distanciaTxt(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+function parecido(a, b) {
+  const x = normTxt(a), y = normTxt(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  if (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))) return true;
+  const mayor = Math.max(x.length, y.length);
+  const tolera = mayor <= 4 ? 1 : mayor <= 8 ? 2 : mayor <= 14 ? 3 : 4;
+  return distanciaTxt(x, y) <= tolera;
+}
+
 /* --- reflejos --- */
 
 function programarVerdeReflejos(delayMs) {
@@ -1427,25 +1473,17 @@ function renderCharadas() {
   els.charadasCarta.classList.toggle('oculto', soyActor);
   els.charadasCarta.textContent = soyActor ? '' : '👉 «' + carta + '» (no se lo digas, ¡solo actúa!)';
   els.charadasInstruccion.textContent = soyActor
-    ? 'Representa tu tarjeta sin hablar ni hacer sonidos. Los demás adivinan tocando en su móvil.'
-    : (chRevela ? 'Ronda resuelta.' : 'Mira cómo actúa y toca la opción correcta en tu móvil.');
+    ? 'Representa tu tarjeta sin hablar ni hacer sonidos. Los demás adivinan escribiendo en su móvil.'
+    : (chRevela ? 'Ronda resuelta.' : 'Mira cómo actúa y escribe lo que crees que representa.');
 
-  els.charadasOpciones.textContent = '';
+  els.charadasOpciones.classList.toggle('oculto', soyActor || Boolean(chRevela));
   if (!soyActor && !chRevela) {
-    for (const opcion of opciones) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'opcion-btn' + (chVoto === opcion ? ' elegida' : '');
-      btn.textContent = opcion;
-      btn.disabled = Boolean(chVoto);
-      btn.addEventListener('click', () => {
-        chVoto = opcion;
-        enviar('resp', { ronda, juego: 'charadas', valor: { tipo: 'charada', eleccion: opcion }, id: miId, nombre: miNombre });
-        if (soyHost) hostCharadasResp(miId, opcion, miNombre);
-        renderTodo();
-      });
-      els.charadasOpciones.appendChild(btn);
-    }
+    els.charadasInput.disabled = Boolean(chVoto);
+    els.charadasEnviar.disabled = Boolean(chVoto);
+    els.charadasInput.placeholder = chVoto ? 'Ya enviaste: ' + chVoto : '¿Qué está representando?';
+  } else {
+    els.charadasInput.disabled = true;
+    els.charadasEnviar.disabled = true;
   }
 
   const votosHostCuenta = soyHost ? [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'charada').length : 0;
@@ -1488,7 +1526,7 @@ function revelarCharadas() {
   const correcta = charadasCartaPara(datos.seed, idx);
   const votos = [...hostCharadasH.votos.entries()].map(([id, v]) => ({
     id, nombre: v.nombre || nombreDe(id), texto: v.texto,
-    acierta: normTxt(v.texto) === normTxt(correcta)
+    acierta: parecido(v.texto, correcta)
   }));
   const aciertos = votos.filter((v) => v.acierta).map((v) => v.id);
   if (aciertos.length) {
@@ -1515,12 +1553,10 @@ function siguienteCharadas() {
   const datos = ultimoEmpieza || {};
   const orden = Array.isArray(datos.orden) ? datos.orden : idsOrdenados();
   const idx = ((typeof datos.idx === 'number' ? datos.idx : 0) + 1) % orden.length;
-  ultimoEmpieza.idx = idx;
-  const payload = { juego: 'charadas', orden, idx, seed: datos.seed };
+  const base = { juego: 'charadas', ronda: ronda + 1, partida: datos.partida, orden, idx, seed: datos.seed };
   hostCharadasH = { votos: new Map(), revelado: false };
-  chVoto = null; chRevela = null;
-  enviar('estado', payload);
-  aplicarEstadoCharadas(payload);
+  enviar('empieza', base);
+  aplicarEmpieza(base);
 }
 
 /* --- películas en emojis --- */
@@ -1584,8 +1620,7 @@ function revelarEmojis() {
   if (!soyHost || !hostEmojisH) return;
   const correcta = hostEmojisH.correcta;
   const respuestas = [...hostEmojisH.respuestas.entries()].map(([id, r]) => {
-    const n = normTxt(r.texto), c = normTxt(correcta);
-    const acierta = n.includes(c) || c.includes(n);
+    const acierta = parecido(r.texto, correcta);
     if (acierta) marcador[id] = (marcador[id] || 0) + 1;
     return { id, nombre: r.nombre || nombreDe(id), texto: r.texto, acierta };
   });
@@ -2167,6 +2202,16 @@ els.reflejosNuevo.addEventListener('click', () => {
   aplicarEmpieza(base);
 });
 els.charadasSiguiente.addEventListener('click', siguienteCharadas);
+els.charadasEnviar.addEventListener('click', () => {
+  if (chVoto || chRevela) return;
+  const texto = String(els.charadasInput.value || '').trim().slice(0, 60);
+  if (!texto) { mostrarToast('Escribe tu respuesta ✍️'); return; }
+  chVoto = texto;
+  enviar('resp', { ronda, juego: 'charadas', valor: { tipo: 'charada', eleccion: texto }, id: miId, nombre: miNombre });
+  if (soyHost) hostCharadasResp(miId, texto, miNombre);
+  renderTodo();
+});
+els.charadasInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); els.charadasEnviar.click(); } });
 els.emojisEnviar.addEventListener('click', enviarEmojis);
 els.emojisInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviarEmojis(); } });
 els.emojisRevelar.addEventListener('click', revelarEmojis);
@@ -2208,11 +2253,15 @@ function manejarAccion(accion, payload, meta) {
       enviar('presente', datosPropios());
       // Re-sincronización universal: si tengo una ronda en curso, la comparto
       // (el host lo hace siempre; los invitados ayudan a un host que recargó).
-      reenviarEstado();
+      refrescarOrden();
       break;
     }
     case 'presente': {
+      const eraNuevo = !(payload.id && jugadores.has(payload.id));
       registrarJugador(payload, meta);
+      // Si acabamos de descubrir a alguien y hay ronda en curso, sincronizamos
+      // (su 'hola' pudo perderse mientras cargábamos).
+      if (eraNuevo && fase !== 'lobby') refrescarOrden();
       break;
     }
     case 'empieza': {
@@ -2298,6 +2347,16 @@ function manejarAccion(accion, payload, meta) {
       els.codigoUnirse.value = codigoGuardado;
       setTimeout(() => {
         entrar({ esHost: hostGuardado, codigoDestino: codigoGuardado });
+        // El anfitrión que recarga retoma el último juego (partida nueva, ronda 1):
+        // así nadie se queda colgado en el lobby si todos recargaron a la vez.
+        setTimeout(() => {
+          try {
+            const juegoGuardado = sessionStorage.getItem('nv-sala-juego') || '';
+            if (hostGuardado && juegoGuardado && JUEGOS_SALA.includes(juegoGuardado)) {
+              empezarJuego(juegoGuardado);
+            }
+          } catch (e) {}
+        }, 1200);
       }, 200);
       return;
     }
