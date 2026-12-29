@@ -587,7 +587,7 @@ function bancoHas() {
 }
 
 function bancoParejas() {
-  return PAREJAS_IMPOSTOR.concat(window.PAREJAS_BANCO || [], window.PAREJAS_BANCO2 || []);
+  return PAREJAS_IMPOSTOR.concat(window.PAREJAS_BANCO || [], window.PAREJAS_BANCO2 || [], window.PAREJAS_BANCO3 || []);
 }
 
 function bancoVrVerdad() {
@@ -1442,7 +1442,7 @@ function renderReflejos() {
 /* --- charadas --- */
 
 function charadasBanco() {
-  return (window.CHARADAS_BANCO || []).concat(window.CHARADAS_BANCO2 || []);
+  return (window.CHARADAS_BANCO || []).concat(window.CHARADAS_BANCO2 || [], window.CHARADAS_BANCO3 || []);
 }
 
 function charadasCartaPara(seed, idx) {
