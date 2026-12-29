@@ -538,6 +538,8 @@ let loboH = null;              // {fase, muertos, roles, matado, rondaL, finText
 let hostReflejosH = null;      // {taps: Map, timer}
 let hostCharadasH = null;      // {votos: Map, revelado}
 let hostEmojisH = null;        // {correcta, respuestas: Map}
+// Noche de El Lobo (host): control de acciones silenciosas
+let loboNocheH = null;         // {lunaVotos:Set, seerAsked, senalEnviada, senalTimer}
 // Estado de Verdad o Reto
 let vrTurnoId = null;          // id del jugador en turno
 let vrCarta = null;            // {tipo: 'verdad'|'reto', texto} | null
@@ -830,7 +832,7 @@ function empezarJuego(juego) {
     base.seed = nuevoIdMensaje();
     base.ids = idsLobo;
     base.config = configLobo(idsLobo.length);
-    base.narracion = '🌙 Todos cerrad los ojos… Es de noche en el pueblo. 🐺 Lobos: abridlos y ponedos de acuerdo en vuestra víctima. Cuando lo tengáis, avisad al anfitrión.';
+    base.narracion = '🌙 Todos cerrad los ojos… Es de noche en el pueblo. 🐺 Lobos: abridlos y elegid EN SILENCIO a vuestra víctima en vuestro móvil. Cuando todos hayáis elegido, el anfitrión recibirá una señal. 🔮 Vidente: esta noche también puedes usar tu visión.';
   } else if (juego === 'vr') {
     base.orden = idsOrdenados();
     base.idx = 0;
@@ -946,8 +948,10 @@ function aplicarEmpieza(datos) {
         roles: rolesLobo(datos.ids, datos.seed, datos.config),
         matado: null,
         rondaL: 1,
-        finTexto: null
+        finTexto: null,
+        senalRecibida: false
       };
+      prepararNocheHost();
     }
   } else {
     miRolLobo = null;
@@ -1073,14 +1077,18 @@ function enviarLoboResp(valor) {
   loboHecha = true;
   enviar('resp', { ronda, juego: 'lobo', valor, id: miId, nombre: miNombre });
   if (soyHost) hostLoboResp(miId, valor, miNombre);
+  if (valor && valor.tipo === 'matar') mostrarToast('🌙 Víctima registrada. Cierra los ojos…');
+  if (valor && valor.tipo === 'ver') mostrarToast('🔮 Visión enviada al anfitrión…');
   renderTodo();
 }
 
 function hostLoboResp(id, valor, nombre) {
   if (!loboH) return;
   if (loboH.fase === 'noche' && valor && valor.tipo === 'matar') {
-    if (!loboH.matado && !loboH.muertos.includes(valor.objetivo)) loboH.matado = valor.objetivo;
+    if (!loboH.muertos.includes(valor.objetivo)) loboH.matado = valor.objetivo;
+    if (loboNocheH) loboNocheH.lunaVotos.add(id);
   } else if (loboH.fase === 'noche' && valor && valor.tipo === 'ver') {
+    if (loboNocheH) loboNocheH.seerAsked = true;
     const rol = loboH.roles.get(valor.objetivo) || 'aldeano';
     enviar('privado', {
       para: id,
@@ -1090,7 +1098,61 @@ function hostLoboResp(id, valor, nombre) {
     // El voto del propio anfitrión también cuenta (no pasa por la red).
     respuestasHost.set(id, { valor, nombre: nombre || nombreDe(id) });
   }
+  if (loboH.fase === 'noche') comprobarNocheCompleta();
   renderTodo();
+}
+
+function nocheCompleta() {
+  if (!loboH || !loboNocheH) return false;
+  const config = (ultimoEmpieza && ultimoEmpieza.config) || { conVidente: false };
+  const vivos = (ultimoEmpieza.ids || []).filter((id) => !loboH.muertos.includes(id));
+  const lobosVivos = vivos.filter((id) => loboH.roles.get(id) === 'lobo');
+  const lobosHanVotado = lobosVivos.length > 0 && lobosVivos.every((id) => loboNocheH.lunaVotos.has(id));
+  const videnteVivo = config.conVidente && vivos.some((id) => loboH.roles.get(id) === 'vidente');
+  const videnteListo = !videnteVivo || loboNocheH.seerAsked;
+  return lobosHanVotado && videnteListo;
+}
+
+function comprobarNocheCompleta() {
+  if (!soyHost || !loboH || loboH.fase !== 'noche' || !nocheCompleta()) return;
+  if (loboNocheH.senalEnviada) return;
+  loboNocheH.senalEnviada = true;
+  // Margen de 5 segundos y señal: sonido + vibración en el móvil del anfitrión.
+  loboNocheH.senalTimer = setTimeout(() => {
+    sonarSenalLobo();
+    loboH.senalRecibida = true;
+    mostrarToast('🐺 Los lobos ya han decidido: ¡pulsa Amanecer!');
+    renderTodo();
+  }, 5000);
+}
+
+function sonarSenalLobo() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!sonarSenalLobo._ctx) sonarSenalLobo._ctx = new AC();
+      const ctx = sonarSenalLobo._ctx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const t = ctx.currentTime;
+      [[392, 0], [523.25, 0.2]].forEach(([freq, offset]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.3, t + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 1);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t + offset);
+        osc.stop(t + offset + 1.1);
+      });
+    }
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([400, 150, 400]); } catch (e) {}
+}
+
+function prepararNocheHost() {
+  loboNocheH = { lunaVotos: new Set(), seerAsked: false, senalEnviada: false, senalTimer: null };
+  loboH.senalRecibida = false;
 }
 
 function hostLoboFase() {
@@ -1154,7 +1216,8 @@ function hostLoboFase() {
     } else {
       loboH.rondaL += 1;
       loboH.fase = 'noche';
-      const narracion = '🌙 Nueva noche en el pueblo… Todos cerrad los ojos. 🐺 Lobos: despertad y elegid una nueva víctima.';
+      const narracion = '🌙 Nueva noche en el pueblo… Todos cerrad los ojos. 🐺 Lobos: elegid EN SILENCIO a vuestra nueva víctima en vuestro móvil.';
+      prepararNocheHost();
       enviar('lobo', { fase: 'noche', muertos: loboH.muertos, narracion });
       aplicarLoboFase({ fase: 'noche', muertos: loboH.muertos, narracion });
     }
@@ -1185,11 +1248,17 @@ function renderLobo() {
   els.loboRol.classList.remove('oculto');
   if (vivoLobo) {
     els.loboRolTexto.textContent = nombreRolLobo(miRolLobo);
-    els.loboRolInfo.textContent = miRolLobo === 'lobo'
-      ? 'De noche elige el pueblo una víctima. No dejes que descubran quién eres.'
-      : miRolLobo === 'vidente'
-        ? 'De noche podrás descubrir el rol de un jugador.'
-        : 'Descubre a los lobos antes de que os eliminen.';
+    if (faseLobo === 'noche' && miRolLobo === 'lobo' && loboHecha) {
+      els.loboRolInfo.textContent = '🌙 Víctima registrada. Cierra los ojos hasta el amanecer…';
+    } else if (faseLobo === 'noche' && miRolLobo === 'vidente' && loboHecha) {
+      els.loboRolInfo.textContent = '🔮 Visión usada esta noche. Cierra los ojos…';
+    } else {
+      els.loboRolInfo.textContent = miRolLobo === 'lobo'
+        ? 'De noche elegís la víctima en silencio desde vuestro móvil. No dejes que descubran quién eres.'
+        : miRolLobo === 'vidente'
+          ? 'De noche podrás descubrir el rol de un jugador.'
+          : 'Descubre a los lobos antes de que os eliminen.';
+    }
   } else {
     els.loboRolTexto.textContent = '💀 Has muerto';
     els.loboRolInfo.textContent = 'Eras ' + nombreRolLobo(miRolLobo) + '. Modo espectador: ¡que gane el mejor!';
@@ -1227,9 +1296,10 @@ function renderLobo() {
     const vivosAhora = ids.filter((id) => !loboH.muertos.includes(id));
     const lobosVivos = vivosAhora.filter((id) => loboH.roles.get(id) === 'lobo').length;
     const votos = [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'votar').length;
-    els.loboEstado.textContent = 'Rol por rol: ' + ids.map((id) => nombreDe(id) + ' ' + (loboH.roles.get(id) === 'lobo' ? '🐺' : loboH.roles.get(id) === 'vidente' ? '🔮' : '👨‍🌾') + (loboH.muertos.includes(id) ? '💀' : '')).join(' · ') + ' — Lobos vivos: ' + lobosVivos + (faseLobo === 'votar' ? ' · Votos: ' + votos + '/' + vivosAhora.length : '');
+    els.loboEstado.textContent = 'Rol por rol: ' + ids.map((id) => nombreDe(id) + ' ' + (loboH.roles.get(id) === 'lobo' ? '🐺' : loboH.roles.get(id) === 'vidente' ? '🔮' : '👨‍🌾') + (loboH.muertos.includes(id) ? '💀' : '')).join(' · ') + ' — Lobos vivos: ' + lobosVivos + (faseLobo === 'noche' ? (loboH.senalRecibida ? ' · 🌙 ¡Los lobos ya han decidido!' : ' · 🌙 Esperando a los lobos…') : faseLobo === 'votar' ? ' · Votos: ' + votos + '/' + vivosAhora.length : '');
     els.loboEstado.classList.remove('oculto');
-    els.loboBtnFase.textContent = loboH.fase === 'noche' ? '☀️ Amanecer' : loboH.fase === 'dia' ? '🗳️ Ir a votación' : loboH.fase === 'votar' ? '⚖️ Ajusticiar' : loboH.finTexto ? '🏆 Ver resultado' : '🌙 Noche siguiente';
+    els.loboBtnFase.textContent = loboH.fase === 'noche' ? (loboH.senalRecibida ? '☀️ ¡Amanecer! (señal recibida)' : '☀️ Amanecer') : loboH.fase === 'dia' ? '🗳️ Ir a votación' : loboH.fase === 'votar' ? '⚖️ Ajusticiar' : loboH.finTexto ? '🏆 Ver resultado' : '🌙 Noche siguiente';
+    els.loboBtnFase.classList.toggle('pulsa', Boolean(loboH.senalRecibida && loboH.fase === 'noche'));
   } else {
     els.loboEstado.classList.add('oculto');
   }
