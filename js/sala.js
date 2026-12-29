@@ -532,6 +532,7 @@ let loboUltimo = null;         // {id, rol} del último caído
 let privadoLobo = '';          // visión del vidente
 let loboHecha = false;         // acción de la fase ya enviada
 let loboNarracion = '';        // guion que el anfitrión lee en voz alta
+let loboRolesFin = null;       // roles revelados al terminar la partida (público)
 // Estado host de El Lobo
 let loboH = null;              // {fase, muertos, roles, matado, rondaL, finTexto}
 // Estados host de reflejos / charadas / emojis
@@ -750,11 +751,17 @@ function registrarJugador(datos, meta) {
   const id = datos.id || (meta && (meta.userId || meta.peerId)) || '';
   if (!id || id === miId) return;
   const anterior = jugadores.get(id);
+  // Avatar único: si el emoji ya lo lleva otro, asigna el primero libre
+  const usados = new Set([...jugadores.values()].map((j) => j.emoji));
+  let emoji = EMOJIS.includes(datos.emoji) ? datos.emoji : emojiPara(id);
+  if (usados.has(emoji)) {
+    emoji = EMOJIS.find((e) => !usados.has(e)) || emojiPara(id);
+  }
   jugadores.set(id, {
     id,
     nombre: escaparNombre(datos.nombre || (anterior && anterior.nombre)),
     host: Boolean(datos.host),
-    emoji: EMOJIS.includes(datos.emoji) ? datos.emoji : emojiPara(id),
+    emoji,
     peerId: (meta && meta.peerId) || (anterior && anterior.peerId) || '',
     userId: (meta && meta.userId) || (anterior && anterior.userId) || '',
     lastSeen: Date.now()
@@ -839,6 +846,10 @@ function empezarJuego(juego) {
   } else if (juego === 'reflejos') {
     base.delayMs = 2000 + Math.floor(Math.random() * 4000);
     hostReflejosH = { taps: new Map(), timer: null };
+    // Failsafe: si nadie toca en 25 s, cierra el duelo solo (R-07)
+    hostReflejosH.timer = setTimeout(() => {
+      if (hostReflejosH && hostReflejosH.taps.size === 0) cerrarDuelo(true);
+    }, 25000);
   } else if (juego === 'charadas') {
     base.orden = idsOrdenados();
     base.idx = 0;
@@ -931,6 +942,7 @@ function aplicarEmpieza(datos) {
   if (juegoActual === 'emojis') {
     emEnviado = null;
     emRevela = null;
+    if (els.emojisInput) els.emojisInput.value = '';
   }
   if (juegoActual === 'lobo') {
     miRolLobo = rolesLobo(datos.ids, datos.seed, datos.config).get(miId) || 'aldeano';
@@ -975,6 +987,7 @@ function aplicarLobby() {
   ultimoEmpieza = null;
   revelaActual = null;
   miRespuesta = null;
+  ronda = 0;
   try { sessionStorage.setItem('nv-sala-partida', ''); sessionStorage.setItem('nv-sala-ronda', '0'); sessionStorage.setItem('nv-sala-juego', ''); } catch (e) {}
   if (soyHost) { respuestasHost.clear(); marcador = {}; }
   renderTodo();
@@ -1210,9 +1223,11 @@ function hostLoboFase() {
   } else if (loboH.fase === 'ajusticiado') {
     if (loboH.finTexto) {
       loboH.fase = 'fin';
+      const rolesFinales = {};
+      loboH.roles.forEach((rol, id) => { rolesFinales[id] = rol; });
       const narracion = '🏁 ' + loboH.finTexto + ' Leed el reparto final de roles… y ¡a por la siguiente partida!';
-      enviar('lobo', { fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, narracion });
-      aplicarLoboFase({ fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, narracion });
+      enviar('lobo', { fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, roles: rolesFinales, narracion });
+      aplicarLoboFase({ fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, roles: rolesFinales, narracion });
     } else {
       loboH.rondaL += 1;
       loboH.fase = 'noche';
@@ -1230,6 +1245,7 @@ function aplicarLoboFase(datos) {
   loboUltimo = datos.ultimo !== undefined ? datos.ultimo : loboUltimo;
   loboHecha = false;
   if (datos.narracion !== undefined) loboNarracion = datos.narracion;
+  if (datos.roles) loboRolesFin = datos.roles;
   if (datos.fase === 'noche') privadoLobo = '';
   if (datos.finTexto) loboUltimo = datos.ultimo || loboUltimo;
   if (datos.fase === 'noche' && !datos.ultimo) loboUltimo = null;
@@ -1296,7 +1312,11 @@ function renderLobo() {
     const vivosAhora = ids.filter((id) => !loboH.muertos.includes(id));
     const lobosVivos = vivosAhora.filter((id) => loboH.roles.get(id) === 'lobo').length;
     const votos = [...respuestasHost.values()].filter((r) => r.valor && r.valor.tipo === 'votar').length;
-    els.loboEstado.textContent = 'Rol por rol: ' + ids.map((id) => nombreDe(id) + ' ' + (loboH.roles.get(id) === 'lobo' ? '🐺' : loboH.roles.get(id) === 'vidente' ? '🔮' : '👨‍🌾') + (loboH.muertos.includes(id) ? '💀' : '')).join(' · ') + ' — Lobos vivos: ' + lobosVivos + (faseLobo === 'noche' ? (loboH.senalRecibida ? ' · 🌙 ¡Los lobos ya han decidido!' : ' · 🌙 Esperando a los lobos…') : faseLobo === 'votar' ? ' · Votos: ' + votos + '/' + vivosAhora.length : '');
+    // R-11: el narrador NO ve los roles de los vivos (solo lo público: muertos y sus roles)
+    const muertosTxt = loboH.muertos.length
+      ? ' · 💀 ' + loboH.muertos.map((id) => nombreDe(id) + ' (' + nombreRolLobo(loboH.roles.get(id) || 'aldeano') + ')').join(', ')
+      : '';
+    els.loboEstado.textContent = 'Vivos: ' + vivosAhora.length + ' · Lobos vivos: ' + lobosVivos + muertosTxt + (faseLobo === 'noche' ? (loboH.senalRecibida ? ' · 🌙 ¡Los lobos ya han decidido!' : ' · 🌙 Esperando a los lobos…') : faseLobo === 'votar' ? ' · Votos: ' + votos + '/' + vivosAhora.length : '');
     els.loboEstado.classList.remove('oculto');
     els.loboBtnFase.textContent = loboH.fase === 'noche' ? (loboH.senalRecibida ? '☀️ ¡Amanecer! (señal recibida)' : '☀️ Amanecer') : loboH.fase === 'dia' ? '🗳️ Ir a votación' : loboH.fase === 'votar' ? '⚖️ Ajusticiar' : loboH.finTexto ? '🏆 Ver resultado' : '🌙 Noche siguiente';
     els.loboBtnFase.classList.toggle('pulsa', Boolean(loboH.senalRecibida && loboH.fase === 'noche'));
@@ -1306,8 +1326,9 @@ function renderLobo() {
 
   els.loboFin.classList.toggle('oculto', faseLobo !== 'fin');
   if (faseLobo === 'fin') {
+    const roles = loboRolesFin || (loboH && loboH.roles);
     const fin = loboH && loboH.finTexto ? loboH.finTexto : '';
-    els.loboFinTexto.textContent = fin + ' Roles: ' + ids.map((id) => nombreDe(id) + ' (' + nombreRolLobo(loboH ? loboH.roles.get(id) : 'aldeano') + ')' + (loboMuertos.includes(id) ? ' 💀' : '')).join(' · ');
+    els.loboFinTexto.textContent = fin + ' Roles: ' + ids.map((id) => nombreDe(id) + ' (' + nombreRolLobo(roles ? roles.get(id) || 'aldeano' : 'aldeano') + ')' + (loboMuertos.includes(id) ? ' 💀' : '')).join(' · ');
   }
 }
 
@@ -1434,6 +1455,9 @@ function parecido(a, b) {
   if (!x || !y) return false;
   if (x === y) return true;
   if (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))) return true;
+  // Prefijo cercano: «la flaka» ≈ «La Flaca (Jarabe de Palo)»
+  const minLen = Math.min(x.length, y.length);
+  if (minLen >= 4 && distanciaTxt(x, y.slice(0, minLen)) <= (minLen <= 8 ? 2 : 3)) return true;
   const mayor = Math.max(x.length, y.length);
   const tolera = mayor <= 4 ? 1 : mayor <= 8 ? 2 : mayor <= 14 ? 3 : 4;
   return distanciaTxt(x, y) <= tolera;
@@ -1466,19 +1490,26 @@ function hostReflejosResp(id, ms, broma, nombre) {
   if (!hostReflejosH) return;
   if (hostReflejosH.taps.has(id)) return;
   hostReflejosH.taps.set(id, { ms, broma, nombre: nombre || nombreDe(id) });
-  clearTimeout(hostReflejosH.timer);
-  hostReflejosH.timer = setTimeout(() => cerrarDuelo(), 2200);
+  // El cierre automático solo salta con un toque VÁLIDO (tras el verde);
+  // las bromas en rojo descalifican, pero el duelo sigue para el resto.
+  if (!broma) {
+    clearTimeout(hostReflejosH.timer);
+    hostReflejosH.timer = setTimeout(() => cerrarDuelo(), 2200);
+  }
+  renderTodo();
 }
 
-function cerrarDuelo() {
+function cerrarDuelo(sinToques) {
   if (!soyHost || !hostReflejosH) return;
+  clearTimeout(hostReflejosH.timer);
+  hostReflejosH.timer = null;
   const resultados = [...hostReflejosH.taps.entries()]
     .map(([id, t]) => ({ id, ...t }))
     .sort((a, b) => (a.broma - b.broma) || (a.ms - b.ms));
   const valido = resultados.find((r) => !r.broma);
   const ganadorId = valido ? valido.id : null;
   if (ganadorId) marcador[ganadorId] = (marcador[ganadorId] || 0) + 1;
-  const payload = { juego: 'reflejos', fase: 'resultado', ganadorId, resultados, marcador: { ...marcador } };
+  const payload = { juego: 'reflejos', fase: 'resultado', ganadorId, resultados, sinToques: Boolean(sinToques), marcador: { ...marcador } };
   enviar('estado', payload);
   aplicarEstadoReflejos(payload);
 }
@@ -1489,7 +1520,7 @@ function aplicarEstadoReflejos(datos) {
   } else if (datos.fase === 'resultado') {
     clearTimeout(refTimer);
     refFase = 'resultado';
-    refUltimo = { ganadorId: datos.ganadorId, resultados: datos.resultados || [] };
+    refUltimo = { ganadorId: datos.ganadorId, resultados: datos.resultados || [], sinToques: datos.sinToques };
     if (datos.marcador) marcador = datos.marcador;
   }
   renderTodo();
@@ -1500,14 +1531,16 @@ function renderReflejos() {
   els.reflejosPanel.textContent = colores[refFase] || colores.espera;
   const esResultado = refFase === 'resultado';
   els.reflejosInstruccion.classList.toggle('oculto', esResultado);
-  els.reflejosBotones.classList.toggle('oculto', refFase !== 'verde' || refHecho);
+  // En rojo el botón también está activo: tocar antes de tiempo = descalificado (R-07)
+  els.reflejosBotones.classList.toggle('oculto', esResultado || refHecho);
   if (refFase === 'verde' && refHecho) els.reflejosPanel.textContent = '⏳ Registrando…';
+  if (refFase === 'rojo' && refHecho) els.reflejosPanel.textContent = '🚫 ¡Broma! Descalificado/a…';
 
   const lista = (refUltimo && refUltimo.resultados) || [];
-  const texto = esResultado && lista.length
-    ? (refUltimo.ganadorId ? '⚡ ¡Gana ' + nombreDe(refUltimo.ganadorId) + '! (' + lista.find((r) => r.id === refUltimo.ganadorId).ms + ' ms)' : '🚫 Todos los toques fueron en falso. ¡Otra vez!')
-      + ' ' + lista.map((r) => r.nombre + (r.broma ? ' 🚫' : ' ' + r.ms + 'ms')).join(' · ')
-    : '';
+  const texto = !esResultado ? '' : (refUltimo.sinToques || lista.length === 0)
+    ? '⌛ Nadie tocó a tiempo. ¡Otra vez!'
+    : (refUltimo.ganadorId ? '⚡ ¡Gana ' + nombreDe(refUltimo.ganadorId) + '! (' + lista.find((r) => r.id === refUltimo.ganadorId).ms + ' ms)' : '🚫 Todos los toques fueron en falso. ¡Otra vez!')
+      + ' ' + lista.map((r) => r.nombre + (r.broma ? ' 🚫' : ' ' + r.ms + 'ms')).join(' · ');
   els.reflejosResultado.classList.toggle('oculto', !texto);
   els.reflejosResultado.textContent = texto;
 
@@ -1566,11 +1599,12 @@ function renderCharadas() {
   const opciones = charadasOpcionesPara(datos.seed, idx);
 
   els.charadasActor.textContent = '🎭 ¡Actúa ' + nombreDe(chActorId) + '!';
-  els.charadasCarta.classList.toggle('oculto', soyActor);
-  els.charadasCarta.textContent = soyActor ? '' : '👉 «' + carta + '» (no se lo digas, ¡solo actúa!)';
+  // La carta SOLO la ve el actor (R-08): los adivinadores no la tienen en su DOM
+  els.charadasCarta.classList.toggle('oculto', !soyActor);
+  els.charadasCarta.textContent = soyActor ? '👉 Tu tarjeta: «' + carta + '» (¡no la digas, actúa!)' : '';
   els.charadasInstruccion.textContent = soyActor
     ? 'Representa tu tarjeta sin hablar ni hacer sonidos. Los demás adivinan escribiendo en su móvil.'
-    : (chRevela ? 'Ronda resuelta.' : 'Mira cómo actúa y escribe lo que crees que representa.');
+    : (chRevela ? 'Ronda resuelta.' : 'Mira cómo actúa ' + nombreDe(chActorId) + ' y escribe qué crees que representa (se aceptan faltas de ortografía).');
 
   els.charadasOpciones.classList.toggle('oculto', soyActor || Boolean(chRevela));
   if (!soyActor && !chRevela) {
@@ -1663,7 +1697,7 @@ function renderEmojis() {
   els.emojisPuzzle.textContent = datos.emojis || '';
   const esRevela = Boolean(emRevela);
   els.emojisMi.classList.toggle('oculto', !emEnviado || esRevela);
-  els.emojisMi.textContent = emEnviado ? '✅ Enviaste: ' + emEnviado : '';
+  els.emojisMi.textContent = emEnviado ? '📨 Enviaste: ' + emEnviado : '';
   els.emojisInput.disabled = Boolean(emEnviado) || esRevela;
   els.emojisEnviar.disabled = Boolean(emEnviado) || esRevela;
   els.emojisPanel.classList.toggle('oculto', !esRevela);
@@ -1699,8 +1733,9 @@ function renderEmojis() {
 function enviarEmojis() {
   if (emEnviado || emRevela) return;
   const texto = String(els.emojisInput.value || '').trim().slice(0, 60);
-  if (!texto) return;
+  if (!texto) { mostrarToast('Escribe tu respuesta ✍️'); return; }
   emEnviado = texto;
+  els.emojisInput.value = '';
   enviar('resp', { ronda, juego: 'emojis', valor: { tipo: 'emoji-respuesta', texto }, id: miId, nombre: miNombre });
   if (soyHost) hostEmojisResp(miId, texto, miNombre);
   renderTodo();
@@ -1788,6 +1823,13 @@ function crearItemJugador(jugador, extra) {
 }
 
 function renderLobby() {
+  // R-01: al volver al lobby, ocultar TODAS las zonas de juego y controles residuales
+  ['zonaJuego', 'zonaTrivia', 'zonaYonunca', 'zonaImpostor', 'zonaLobo', 'zonaVr', 'zonaReflejos', 'zonaCharadas', 'zonaEmojis'].forEach((k) => {
+    if (els[k]) els[k].classList.add('oculto');
+  });
+  ['btnRevelarYa', 'btnSiguiente', 'btnTerminar', 'esperandoSiguiente'].forEach((k) => {
+    if (els[k]) els[k].classList.add('oculto');
+  });
   els.listaJugadores.textContent = '';
   const lista = [...jugadores.values()].sort((a, b) => {
     if (a.host !== b.host) return a.host ? -1 : 1;
@@ -1969,6 +2011,7 @@ function renderTriviaVotar() {
 
 function renderTriviaRevela() {
   els.triviaPanel.classList.remove('oculto');
+  els.triviaMi.classList.add('oculto'); // el panel inferior ya muestra el resultado (R-04)
   const opciones = (ultimoEmpieza && ultimoEmpieza.opciones) || [];
   const correctaIdx = (revelaActual && revelaActual.correctaIdx);
   els.triviaOpciones.textContent = '';
@@ -1988,7 +2031,9 @@ function renderTriviaRevela() {
   els.triviaCorrecta.textContent = acierte
     ? '🎉 ¡Correcto! +1 punto'
     : (miRespuesta !== null ? '❌ Fallaste. La correcta era ' + String.fromCharCode(65 + correctaIdx) + '.' : '⏭️ No respondiste. La correcta era ' + String.fromCharCode(65 + correctaIdx) + '.');
-  els.triviaExplicacion.textContent = (revelaActual && revelaActual.explicacion) || '';
+  const explicacion = (revelaActual && revelaActual.explicacion) || '';
+  els.triviaExplicacion.textContent = explicacion;
+  els.triviaExplicacion.classList.toggle('oculto', !explicacion);
 
   els.triviaMarcador.textContent = '';
   const entradas = Object.entries(revelaActual && revelaActual.marcador || {}).sort((a, b) => b[1] - a[1]);
@@ -2013,8 +2058,8 @@ function renderTriviaRevela() {
 
 function renderYonuncaVotar() {
   els.ynRonda.textContent = String(ronda);
-  const texto = (ultimoEmpieza && ultimoEmpieza.frase) || '';
-  els.ynFrase.textContent = /^yo nunca/i.test(texto) ? texto : 'Yo nunca nunca… ' + texto;
+  const texto = ((ultimoEmpieza && ultimoEmpieza.frase) || '').replace(/^yo nunca (nunca )?…?\s*/i, '');
+  els.ynFrase.textContent = 'Yo nunca nunca… ' + texto;
   els.ynBotones.textContent = '';
   const opciones = [['hecho', '🙋 Yo lo he hecho'], ['nunca', '🙅 Nunca']];
   for (const [valor, texto] of opciones) {
@@ -2231,6 +2276,18 @@ async function entrar({ esHost, codigoDestino }) {
   renderTodo();
   mostrarToast('Has entrado en la sala ' + codigo + ' 🎉');
 
+  // R-03: los invitados re-piden estado durante los primeros 15 s para que la
+  // recuperación tras recarga sea determinista (el host responde con la ronda).
+  if (!soyHost) {
+    let intentos = 0;
+    const holaTimer = setInterval(() => {
+      intentos++;
+      if (!enSala || intentos > 5) { clearInterval(holaTimer); return; }
+      if (fase === 'lobby') enviar('hola', datosPropios());
+      else clearInterval(holaTimer);
+    }, 3000);
+  }
+
   setInterval(() => { if (enSala) enviar('presente', datosPropios()); }, 4000);
   setInterval(purgarJugadores, 5000);
 }
@@ -2294,10 +2351,15 @@ els.reflejosNuevo.addEventListener('click', () => {
   if (!soyHost) return;
   const base = { juego: 'reflejos', ronda: ronda + 1, partida: (ultimoEmpieza && ultimoEmpieza.partida), delayMs: 2000 + Math.floor(Math.random() * 4000) };
   hostReflejosH = { taps: new Map(), timer: null };
+  hostReflejosH.timer = setTimeout(() => {
+    if (hostReflejosH && hostReflejosH.taps.size === 0) cerrarDuelo(true);
+  }, 25000);
   ultimoEmpieza = base;
   enviar('empieza', base);
   aplicarEmpieza(base);
 });
+// R-06: tocar en cualquier parte del panel también cuenta
+els.reflejosPanel.addEventListener('click', tocarReflejos);
 els.charadasSiguiente.addEventListener('click', siguienteCharadas);
 els.charadasEnviar.addEventListener('click', () => {
   if (chVoto || chRevela) return;
@@ -2444,16 +2506,20 @@ function manejarAccion(accion, payload, meta) {
       els.codigoUnirse.value = codigoGuardado;
       setTimeout(() => {
         entrar({ esHost: hostGuardado, codigoDestino: codigoGuardado });
-        // El anfitrión que recarga retoma el último juego (partida nueva, ronda 1):
-        // así nadie se queda colgado en el lobby si todos recargaron a la vez.
-        setTimeout(() => {
-          try {
-            const juegoGuardado = sessionStorage.getItem('nv-sala-juego') || '';
-            if (hostGuardado && juegoGuardado && JUEGOS_SALA.includes(juegoGuardado)) {
-              empezarJuego(juegoGuardado);
-            }
-          } catch (e) {}
-        }, 1200);
+        // El anfitrión que recarga retoma el último juego (partida nueva, ronda 1)
+        // con reintentos: así nadie se queda colgado en el lobby (R-03).
+        if (hostGuardado) {
+          const storedJuego = sessionStorage.getItem('nv-sala-juego') || '';
+          [1200, 4500, 9000].forEach((delay) => {
+            setTimeout(() => {
+              try {
+                if (window.NVSala && window.NVSala.fase === 'lobby' && storedJuego && JUEGOS_SALA.includes(storedJuego)) {
+                  empezarJuego(storedJuego);
+                }
+              } catch (e) {}
+            }, delay);
+          });
+        }
       }, 200);
       return;
     }
