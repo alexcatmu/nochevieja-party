@@ -569,35 +569,35 @@ let estadoTrystero = 'cargando';
 /* ---------------- Bancos de contenido ---------------- */
 
 function bancoTrivia() {
-  const extra = (window.TRIVIA_BANCO || []).map((t) => ({
+  const compacto = (window.TRIVIA_BANCO || []).concat(window.TRIVIA_BANCO2 || []).map((t) => ({
     pregunta: t[0], opciones: t[1], correcta: t[2], explicacion: ''
   }));
   const c = (window.CONTENIDO && window.CONTENIDO.trivia) || [];
-  return TRIVIA_SALA.concat(extra, c.length ? c : FALLBACK_TRIVIA);
+  return TRIVIA_SALA.concat(compacto, c.length ? c : FALLBACK_TRIVIA);
 }
 
 function bancoYonunca() {
   const c = (window.CONTENIDO && window.CONTENIDO.yoNunca) || [];
   const textos = c.map((item) => (typeof item === 'string' ? item : item.texto)).filter(Boolean);
-  return YN_SALA.concat(window.YN_BANCO || [], textos.length ? textos : FALLBACK_YN);
+  return YN_SALA.concat(window.YN_BANCO || [], window.YN_BANCO2 || [], textos.length ? textos : FALLBACK_YN);
 }
 
 function bancoHas() {
-  return PREGUNTAS_HAS.concat(window.HAS_BANCO || []);
+  return PREGUNTAS_HAS.concat(window.HAS_BANCO || [], window.HAS_BANCO2 || []);
 }
 
 function bancoParejas() {
-  return PAREJAS_IMPOSTOR.concat(window.PAREJAS_BANCO || []);
+  return PAREJAS_IMPOSTOR.concat(window.PAREJAS_BANCO || [], window.PAREJAS_BANCO2 || []);
 }
 
 function bancoVrVerdad() {
   const c = (window.CONTENIDO && window.CONTENIDO.verdad) || [];
-  return (window.VERDAD_EXTRA || []).concat(c);
+  return (window.VERDAD_EXTRA || []).concat(window.VERDAD_BANCO2 || [], c);
 }
 
 function bancoVrReto() {
   const c = (window.CONTENIDO && window.CONTENIDO.reto) || [];
-  return (window.RETO_EXTRA || []).concat(c);
+  return (window.RETO_EXTRA || []).concat(window.RETO_BANCO2 || [], c);
 }
 
 function elegirSinRepetir(banco, clave) {
@@ -1441,13 +1441,17 @@ function renderReflejos() {
 
 /* --- charadas --- */
 
+function charadasBanco() {
+  return (window.CHARADAS_BANCO || []).concat(window.CHARADAS_BANCO2 || []);
+}
+
 function charadasCartaPara(seed, idx) {
-  const banco = (window.CHARADAS_BANCO && window.CHARADAS_BANCO.length ? window.CHARADAS_BANCO : ['El Rey León']);
+  const banco = charadasBanco().length ? charadasBanco() : ['El Rey León'];
   return banco[hashStr(seed + '#' + idx) % banco.length];
 }
 
 function charadasOpcionesPara(seed, idx) {
-  const banco = (window.CHARADAS_BANCO && window.CHARADAS_BANCO.length ? window.CHARADAS_BANCO : ['El Rey León']);
+  const banco = charadasBanco().length ? charadasBanco() : ['El Rey León'];
   const total = banco.length;
   const correctaIdx = hashStr(seed + '#' + idx) % total;
   const set = new Set([correctaIdx]);
@@ -1649,7 +1653,8 @@ function siguienteEmojis() {
 }
 
 function bancoEmojis() {
-  return (window.EMOJIS_BANCO && window.EMOJIS_BANCO.length) ? window.EMOJIS_BANCO : [{ e: '🚢🧊💔', a: 'Titanic' }];
+  const todo = (window.EMOJIS_BANCO || []).concat(window.EMOJIS_BANCO2 || []);
+  return todo.length ? todo : [{ e: '🚢🧊💔', a: 'Titanic' }];
 }
 
 /* ---------------- Render ---------------- */
