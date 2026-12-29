@@ -381,6 +381,7 @@ const els = {
   loboRolTexto: $('lobo-rol-texto'),
   loboRolInfo: $('lobo-rol-info'),
   loboFaseTexto: $('lobo-fase-texto'),
+  loboNarracion: $('lobo-narracion'),
   loboPrivado: $('lobo-privado'),
   loboAcciones: $('lobo-acciones'),
   loboEstado: $('lobo-estado'),
@@ -530,6 +531,7 @@ let loboMuertos = [];
 let loboUltimo = null;         // {id, rol} del último caído
 let privadoLobo = '';          // visión del vidente
 let loboHecha = false;         // acción de la fase ya enviada
+let loboNarracion = '';        // guion que el anfitrión lee en voz alta
 // Estado host de El Lobo
 let loboH = null;              // {fase, muertos, roles, matado, rondaL, finTexto}
 // Estados host de reflejos / charadas / emojis
@@ -828,6 +830,7 @@ function empezarJuego(juego) {
     base.seed = nuevoIdMensaje();
     base.ids = idsLobo;
     base.config = configLobo(idsLobo.length);
+    base.narracion = '🌙 Todos cerrad los ojos… Es de noche en el pueblo. 🐺 Lobos: abridlos y ponedos de acuerdo en vuestra víctima. Cuando lo tengáis, avisad al anfitrión.';
   } else if (juego === 'vr') {
     base.orden = idsOrdenados();
     base.idx = 0;
@@ -935,6 +938,7 @@ function aplicarEmpieza(datos) {
     loboUltimo = null;
     privadoLobo = '';
     loboHecha = false;
+    loboNarracion = datos.narracion || '';
     if (soyHost) {
       loboH = {
         fase: 'noche',
@@ -1082,8 +1086,10 @@ function hostLoboResp(id, valor, nombre) {
       para: id,
       texto: '🔮 ' + nombreDe(valor.objetivo) + ' es ' + nombreRolLobo(rol)
     });
+  } else if (loboH.fase === 'votar' && valor && valor.tipo === 'votar') {
+    // El voto del propio anfitrión también cuenta (no pasa por la red).
+    respuestasHost.set(id, { valor, nombre: nombre || nombreDe(id) });
   }
-  // 'votar' se recuenta al pulsar «Ajusticiar».
   renderTodo();
 }
 
@@ -1099,12 +1105,16 @@ function hostLoboFase() {
     }
     loboH.matado = null;
     loboH.fase = 'dia';
-    enviar('lobo', { fase: 'dia', muertos: loboH.muertos, ultimo });
-    aplicarLoboFase({ fase: 'dia', muertos: loboH.muertos, ultimo });
+    const narracion = ultimo
+      ? '☀️ ¡Amanece! Todos abrid los ojos… 😢 Anoche, ' + nombreDe(ultimo.id) + ' no ha despertado. Era ' + nombreRolLobo(ultimo.rol) + '. Debatid: ¿quién parece el lobo?'
+      : '☀️ ¡Amanece! Todos abrid los ojos… ✨ Milagro: anoche no ha muerto nadie. Debatid: ¿quién parece el lobo?';
+    enviar('lobo', { fase: 'dia', muertos: loboH.muertos, ultimo, narracion });
+    aplicarLoboFase({ fase: 'dia', muertos: loboH.muertos, ultimo, narracion });
   } else if (loboH.fase === 'dia') {
     loboH.fase = 'votar';
-    enviar('lobo', { fase: 'votar', muertos: loboH.muertos });
-    aplicarLoboFase({ fase: 'votar', muertos: loboH.muertos });
+    const narracion = '🗳️ Basta de discusión… ¡A votar! Tocad en vuestro móvil al sospechoso. Cuando todos hayáis votado, avisadme y ajusticiamos.';
+    enviar('lobo', { fase: 'votar', muertos: loboH.muertos, narracion });
+    aplicarLoboFase({ fase: 'votar', muertos: loboH.muertos, narracion });
   } else if (loboH.fase === 'votar') {
     const recuento = new Map();
     for (const [id, valor] of respuestasHost) {
@@ -1112,14 +1122,19 @@ function hostLoboFase() {
         recuento.set(valor.valor.objetivo, (recuento.get(valor.valor.objetivo) || 0) + 1);
       }
     }
-    let elegido = null, maxV = 0;
-    for (const [id, n] of recuento) {
-      if (n > maxV && !loboH.muertos.includes(id)) { elegido = id; maxV = n; }
-    }
+    let maxV = 0;
+    for (const [, n] of recuento) maxV = Math.max(maxV, n);
+    const ganadoresVoto = [...recuento.entries()].filter(([id, n]) => n === maxV && !loboH.muertos.includes(id));
+    let elegido = null;
     let ultimo = null;
-    if (elegido) {
+    let narracion = null;
+    if (ganadoresVoto.length === 1 && maxV > 0) {
+      elegido = ganadoresVoto[0][0];
       loboH.muertos.push(elegido);
       ultimo = { id: elegido, rol: loboH.roles.get(elegido) || 'aldeano' };
+      narracion = '⚖️ El pueblo ha hablado (' + maxV + ' voto' + (maxV === 1 ? '' : 's') + '): ' + nombreDe(elegido) + ', muéstranos quién eras… ¡Era ' + nombreRolLobo(ultimo.rol) + '!';
+    } else {
+      narracion = '⚖️ Empate: la sangre no se toca hoy. Nadie muere… pero el lobo sigue suelto.';
     }
     // ¿Fin de partida?
     const vivosAhora = (ultimoEmpieza.ids || []).filter((id) => !loboH.muertos.includes(id));
@@ -1128,18 +1143,20 @@ function hostLoboFase() {
     if (lobos === 0) loboH.finTexto = '🎉 ¡Los aldeanos ganan! Los lobos han sido cazados.';
     else if (lobos >= aldeanos) loboH.finTexto = '🐺 ¡Los lobos ganan! Ya son mayoría en el pueblo.';
     loboH.fase = 'ajusticiado';
-    enviar('lobo', { fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto });
-    aplicarLoboFase({ fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto });
+    enviar('lobo', { fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto, narracion });
+    aplicarLoboFase({ fase: 'ajusticiado', muertos: loboH.muertos, ultimo, finTexto: loboH.finTexto, narracion });
   } else if (loboH.fase === 'ajusticiado') {
     if (loboH.finTexto) {
       loboH.fase = 'fin';
-      enviar('lobo', { fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos });
-      aplicarLoboFase({ fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos });
+      const narracion = '🏁 ' + loboH.finTexto + ' Leed el reparto final de roles… y ¡a por la siguiente partida!';
+      enviar('lobo', { fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, narracion });
+      aplicarLoboFase({ fase: 'fin', finTexto: loboH.finTexto, muertos: loboH.muertos, narracion });
     } else {
       loboH.rondaL += 1;
       loboH.fase = 'noche';
-      enviar('lobo', { fase: 'noche', muertos: loboH.muertos });
-      aplicarLoboFase({ fase: 'noche', muertos: loboH.muertos });
+      const narracion = '🌙 Nueva noche en el pueblo… Todos cerrad los ojos. 🐺 Lobos: despertad y elegid una nueva víctima.';
+      enviar('lobo', { fase: 'noche', muertos: loboH.muertos, narracion });
+      aplicarLoboFase({ fase: 'noche', muertos: loboH.muertos, narracion });
     }
   }
 }
@@ -1149,6 +1166,7 @@ function aplicarLoboFase(datos) {
   loboMuertos = datos.muertos || loboMuertos;
   loboUltimo = datos.ultimo !== undefined ? datos.ultimo : loboUltimo;
   loboHecha = false;
+  if (datos.narracion !== undefined) loboNarracion = datos.narracion;
   if (datos.fase === 'noche') privadoLobo = '';
   if (datos.finTexto) loboUltimo = datos.ultimo || loboUltimo;
   if (datos.fase === 'noche' && !datos.ultimo) loboUltimo = null;
@@ -1176,6 +1194,10 @@ function renderLobo() {
     els.loboRolTexto.textContent = '💀 Has muerto';
     els.loboRolInfo.textContent = 'Eras ' + nombreRolLobo(miRolLobo) + '. Modo espectador: ¡que gane el mejor!';
   }
+
+  // Guion de narración (el anfitrión lo lee en voz alta; todos lo ven)
+  els.loboNarracion.classList.toggle('oculto', !loboNarracion);
+  els.loboNarracion.textContent = loboNarracion ? '📖 ' + loboNarracion : '';
 
   // Fase
   if (faseLobo === 'noche') els.loboFaseTexto.textContent = '🌙 Es de noche… el pueblo duerme.';
