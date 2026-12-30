@@ -2087,6 +2087,9 @@ function renderYonuncaVotar() {
 
 function renderYonuncaRevela() {
   els.ynPanel.classList.remove('oculto');
+  // C-02: ocultar el estado residual de la fase de votación
+  els.ynMi.classList.add('oculto');
+  els.ynEstado.classList.add('oculto');
   const hecho = (revelaActual && revelaActual.hecho) || [];
   const nunca = (revelaActual && revelaActual.nunca) || [];
   els.ynHecho.textContent = hecho.length
@@ -2388,6 +2391,10 @@ els.impListo.addEventListener('click', () => {
 });
 els.btnAsumirHost.addEventListener('click', () => {
   soyHost = true;
+  // C-01: actualizar también la propia entrada para que la corona 👑
+  // aparezca en SU pantalla, no solo en las de los demás.
+  const yo = jugadores.get(miId);
+  if (yo) yo.host = true;
   try { sessionStorage.setItem('nv-sala-host', '1'); } catch (e) {}
   enviar('presente', datosPropios());
   renderTodo();
